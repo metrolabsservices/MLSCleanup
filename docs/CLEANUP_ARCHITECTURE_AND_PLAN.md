@@ -4,7 +4,8 @@
 **Repository**: `MLSCleanup`  
 **Database**: SQLite (`database/mls_employees.db`)  
 **Status**: In Progress — Stage 1 (Raw Ingestion & Schema Explorer Complete)  
-**Next Phase**: Stage 2 (PF Standardization & Refinement: `refine_pf_*`)
+**Next Phase**: Stage 2 (PF Standardization & Refinement: `refine_pf_*`)  
+**Quickstart & Dashboard Guide**: See [README.md](../README.md)
 
 ---
 
