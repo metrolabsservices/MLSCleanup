@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Metrolabs Employee Data Cleanup Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- Top App Header -->
+  <header class="app-header">
+    <div class="brand-section">
+      <div class="brand-badge">METROLABS</div>
+      <div>
+        <h1 class="brand-title">Employee Data Cleanup Engine</h1>
+        <p class="brand-subtitle">SQLite Staging, Entity Resolution & Audit</p>
+      </div>
+    </div>
+
+    <!-- Main Navigation: 4 Clean Pages -->
+    <nav class="main-nav" role="tablist">
+      <button class="nav-tab-btn active" id="nav-btn-dbschema" data-page="page-dbschema">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+        1. DB Schema
+      </button>
+      <button class="nav-tab-btn" id="nav-btn-rawdata" data-page="page-rawdata">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        2. Raw Data
+      </button>
+      <button class="nav-tab-btn" id="nav-btn-refined" data-page="page-refined">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        3. Refined Data
+      </button>
+      <button class="nav-tab-btn" id="nav-btn-audit" data-page="page-audit">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        4. Audit & Cleanup
+      </button>
+    </nav>
+
+    <div class="header-actions">
+      <div class="db-pill">
+        <span class="status-dot"></span>
+        <span>mls_employees.db</span>
+      </div>
+      <button id="btn-global-refresh" class="btn-refresh" title="Reload live metrics from SQLite views">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+        Refresh
+      </button>
+    </div>
+  </header>
+
+  <main class="app-container">
+
+    <!-- ========================================================= -->
+    <!-- PAGE 1: DB SCHEMA (Strictly Schema + Embedded SQL Console) -->
+    <!-- ========================================================= -->
+    <div class="page-view active" id="page-dbschema">
+      <div class="schema-workbench">
+        
+        <!-- Left: Simple Clean Sidebar -->
+        <aside class="tree-sidebar">
+          <div class="tree-search-box">
+            <input type="text" id="input-schema-search" class="search-input" style="width: 100%; margin-bottom: 0.6rem;" placeholder="Search table name...">
+            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+              <button class="preset-chip active" data-schemacat="ALL">All</button>
+              <button class="preset-chip" data-schemacat="MASTER">Master (2)</button>
+              <button class="preset-chip" data-schemacat="PF">PF (40)</button>
+              <button class="preset-chip" data-schemacat="EXIT">Exit (4)</button>
+              <button class="preset-chip" data-schemacat="VIEWS">Views (8)</button>
+            </div>
+          </div>
+          <div class="tree-container" id="tree-nav-container">
+            <!-- Dynamically populated clean table cards -->
+          </div>
+        </aside>
+
+        <!-- Right: Pure Schema Details + Embedded Console -->
+        <div class="panel" style="padding: 1.5rem;">
+          
+          <!-- Schema Header -->
+          <div class="panel-header" style="margin-bottom: 1.25rem;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                <h2 class="panel-title" id="schema-table-name">raw_master_employees</h2>
+                <span class="badge-tag badge-info" id="schema-table-type">TABLE</span>
+                <span class="badge-tag badge-warning" id="schema-table-category">Master Raw</span>
+              </div>
+              <p class="panel-subtitle" id="schema-table-meta">70 Columns | 836 Rows on record</p>
+            </div>
+            <button id="btn-copy-ddl" class="btn-action">Copy SQL DDL</button>
+          </div>
+
+          <!-- Section 1: Columns Definition -->
+          <div style="margin-bottom: 1.5rem;">
+            <h3 style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 0.75rem;">
+              Columns Definition (PRAGMA table_info)
+            </h3>
+            <div class="table-responsive" style="max-height: 300px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Column Name</th>
+                    <th>SQLite Type</th>
+                    <th>Not Null</th>
+                    <th>Default</th>
+                    <th>Primary Key</th>
+                  </tr>
+                </thead>
+                <tbody id="schema-columns-body">
+                  <tr><td colspan="6" style="text-align:center; padding: 2rem;">Loading schema...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Section 2: DDL Statement -->
+          <div style="margin-bottom: 1.5rem;">
+            <h3 style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 0.5rem;">
+              SQL DDL Definition (sqlite_master)
+            </h3>
+            <pre class="code-block" id="schema-ddl-code"></pre>
+          </div>
+
+          <!-- Section 3: Embedded Live SQL Console -->
+          <div class="embedded-sql-drawer">
+            <div class="panel-header" style="margin-bottom: 0.75rem;">
+              <div>
+                <h3 style="font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                  Interactive SQL Console
+                </h3>
+                <p style="font-size: 0.75rem; color: var(--text-muted);">Execute read-only queries against this database.</p>
+              </div>
+              <button id="btn-run-sql" class="btn-action" style="background: var(--accent-blue); color: #fff;">
+                Run Query (Ctrl + Enter)
+              </button>
+            </div>
+
+            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); align-self: center;">Presets:</span>
+              <button class="preset-chip" data-sql="SELECT * FROM view_kpi_metrics;">KPI View</button>
+              <button class="preset-chip" data-sql="SELECT emp_name, mobile, pan, pf_doj FROM view_missing_address LIMIT 20;">Missing Address</button>
+              <button class="preset-chip" data-sql="SELECT emp_name, mobile, aadhaar FROM view_missing_pan LIMIT 20;">Missing PAN</button>
+              <button class="preset-chip" data-sql="SELECT norm_name, occurrence_count, excel_rows FROM view_duplicate_names WHERE occurrence_count >= 3;">3+ Duplicates</button>
+              <button class="preset-chip" data-sql="SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') ORDER BY name;">List All Tables</button>
+            </div>
+
+            <textarea id="sql-query-input" class="sql-textarea" placeholder="SELECT * FROM raw_master_employees LIMIT 10;">SELECT * FROM view_kpi_metrics;</textarea>
+
+            <div class="table-responsive" style="max-height: 250px; margin-top: 0.75rem;">
+              <table class="data-table" id="table-sql-results">
+                <thead id="sql-results-headers"></thead>
+                <tbody id="sql-results-body">
+                  <tr><td style="text-align:center; padding: 1.5rem; color: var(--text-muted);">Run a query above to see live results...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- PAGE 2: RAW DATA (All Ingested Tables As-Is)              -->
+    <!-- ========================================================= -->
+    <div class="page-view" id="page-rawdata">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Raw Ingested Tables Explorer</h2>
+            <p class="panel-subtitle">Displaying exact data as ingested from Excel into SQLite tables.</p>
+          </div>
+          <div class="controls-bar">
+            <select id="select-raw-table-picker" class="search-input" style="min-width: 260px;">
+              <optgroup label="Master Workbook">
+                <option value="raw_master_employees">raw_master_employees (836 rows)</option>
+                <option value="raw_master_interns">raw_master_interns (80 rows)</option>
+              </optgroup>
+              <optgroup label="PF Workbook (40 Sheets)" id="optgroup-pf-raw">
+                <!-- Dynamically filled with all 40 raw_pf_* tables -->
+              </optgroup>
+            </select>
+            <input type="text" id="input-raw-search" class="search-input" placeholder="Search across columns...">
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 600px;">
+          <table class="data-table" id="table-raw-data">
+            <thead id="raw-table-headers"></thead>
+            <tbody id="raw-table-body">
+              <tr><td style="text-align:center; padding: 2rem;">Select a raw table above to view records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span id="raw-pagination-info">Showing 0 of 0</span>
+          <div>
+            <button id="btn-raw-prev" class="page-btn" disabled>Previous</button>
+            <button id="btn-raw-next" class="page-btn" disabled>Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- PAGE 3: REFINED DATA (Standardized Refinement Engine)      -->
+    <!-- ========================================================= -->
+    <div class="page-view" id="page-refined">
+      <div class="panel" style="margin-bottom: 1.5rem;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Sheet Refinement & Canonical Mapping Registry</h2>
+            <p class="panel-subtitle">Tracks raw-to-refined standardization progress for all 40 PF sheets.</p>
+          </div>
+          <div class="controls-bar">
+            <input type="text" id="input-refine-search" class="search-input" placeholder="Filter sheet name...">
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 400px;">
+          <table class="data-table" id="table-refine-mapping">
+            <thead>
+              <tr>
+                <th>Raw Source Sheet</th>
+                <th>Raw SQLite Table</th>
+                <th>Target Refined Table</th>
+                <th>Category</th>
+                <th>Rows</th>
+                <th>Refinement Status</th>
+                <th>Column Mapping Rules</th>
+              </tr>
+            </thead>
+            <tbody id="refine-mapping-body">
+              <tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading mapping registry...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Canonical Target Schema Specification</h2>
+            <p class="panel-subtitle">Standardized columns that all raw sheets are normalized into.</p>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Canonical Field</th>
+                <th>Standard Data Type</th>
+                <th>Statutory Requirement</th>
+                <th>Sources Mapped From</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>emp_name</code></td><td>TEXT (Title Case)</td><td>Mandatory</td><td><code>Name</code>, <code>employee_name</code>, <code>name_of_the_employee</code></td></tr>
+              <tr><td><code>uan</code></td><td>TEXT (12 digits)</td><td>EPFO Compliance</td><td><code>uan_no</code>, <code>uan</code></td></tr>
+              <tr><td><code>pan</code></td><td>TEXT (10 alphanumeric)</td><td>Income Tax / TDS</td><td><code>Pan Card</code>, <code>pan_card</code>, <code>pan</code></td></tr>
+              <tr><td><code>aadhaar</code></td><td>TEXT (12 digits)</td><td>EPFO KYC</td><td><code>Aadhar Number</code>, <code>aadhar_number</code></td></tr>
+              <tr><td><code>doj</code></td><td>DATE (YYYY-MM-DD)</td><td>Tenure / Gratuity</td><td><code>date_of_joining</code>, <code>joining_date</code>, <code>DATE OF JOINING (PF)</code></td></tr>
+              <tr><td><code>exit_date</code></td><td>DATE (YYYY-MM-DD)</td><td>Relieving / F&F</td><td><code>exit_date</code>, <code>relieving_date</code>, <code>final_exits_dates</code></td></tr>
+              <tr><td><code>permanent_address</code></td><td>TEXT</td><td>Statutory Register</td><td><code>Permanent Address</code>, <code>permanent_address</code></td></tr>
+              <tr><td><code>bank_account</code></td><td>TEXT</td><td>Salary Disbursement</td><td><code>Bank Account Number</code>, <code>bank_account_number</code></td></tr>
+              <tr><td><code>bank_ifsc</code></td><td>TEXT (11 chars)</td><td>NEFT / RTGS</td><td><code>IFSC Code</code>, <code>ifsc_code</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- PAGE 4: AUDIT & CLEANUP (KPI Cards + Gaps + Duplicates)  -->
+    <!-- ========================================================= -->
+    <div class="page-view" id="page-audit">
+      
+      <!-- KPI Ribbon: Lives STRICTLY inside Audit & Cleanup -->
+      <section class="kpi-section">
+        <div class="kpi-grid">
+          <div class="kpi-card tone-info" id="kpi-card-total">
+            <div class="kpi-label">
+              <span>Raw Master Rows</span>
+              <span class="badge-tag badge-info">Base</span>
+            </div>
+            <div class="kpi-value" id="kpi-total-raw">-</div>
+            <div class="kpi-subtext" id="kpi-sub-valid">Valid: - | Stubs: -</div>
+          </div>
+
+          <div class="kpi-card tone-purple" id="kpi-card-unique">
+            <div class="kpi-label">
+              <span>Distinct People</span>
+              <span class="badge-tag badge-info">Resolved</span>
+            </div>
+            <div class="kpi-value" id="kpi-unique-people">-</div>
+            <div class="kpi-subtext" id="kpi-sub-dups">129 duplicate clusters</div>
+          </div>
+
+          <div class="kpi-card tone-danger active" id="kpi-card-missing-addr" data-gap="missing_address">
+            <div class="kpi-label">
+              <span>No Address</span>
+              <span class="badge-tag badge-danger">High Risk</span>
+            </div>
+            <div class="kpi-value" id="kpi-missing-address">-</div>
+            <div class="kpi-subtext">Neither Perm nor Temp</div>
+          </div>
+
+          <div class="kpi-card tone-warning" id="kpi-card-missing-pan" data-gap="missing_pan">
+            <div class="kpi-label">
+              <span>Missing PAN</span>
+              <span class="badge-tag badge-warning">Statutory</span>
+            </div>
+            <div class="kpi-value" id="kpi-missing-pan">-</div>
+            <div class="kpi-subtext">Missing or invalid</div>
+          </div>
+
+          <div class="kpi-card tone-danger" id="kpi-card-missing-both" data-gap="missing_both">
+            <div class="kpi-label">
+              <span>No PAN & Address</span>
+              <span class="badge-tag badge-danger">Critical</span>
+            </div>
+            <div class="kpi-value" id="kpi-missing-both">-</div>
+            <div class="kpi-subtext">Double statutory gap</div>
+          </div>
+
+          <div class="kpi-card tone-warning" id="kpi-card-missing-bank" data-gap="missing_bank">
+            <div class="kpi-label">
+              <span>Missing Bank</span>
+              <span class="badge-tag badge-warning">Payroll</span>
+            </div>
+            <div class="kpi-value" id="kpi-missing-bank">-</div>
+            <div class="kpi-subtext">No Account or IFSC</div>
+          </div>
+
+          <div class="kpi-card tone-info" id="kpi-card-missing-uan" data-gap="missing_uan">
+            <div class="kpi-label">
+              <span>Missing UAN</span>
+              <span class="badge-tag badge-info">EPFO Pending</span>
+            </div>
+            <div class="kpi-value" id="kpi-missing-uan">-</div>
+            <div class="kpi-subtext">Resolved via PF sheets</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sub-Tabs inside Audit & Cleanup -->
+      <nav class="sub-tabs-nav">
+        <button class="sub-tab-btn active" id="btn-subtab-gaps" data-subtab="subtab-gaps">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Gaps & Compliance Checklist
+        </button>
+        <button class="sub-tab-btn" id="btn-subtab-duplicates" data-subtab="subtab-duplicates">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+          Duplicate Clusters & Multi-Row Resolution (129)
+        </button>
+      </nav>
+
+      <!-- Sub-Tab 1: Gaps Checklist -->
+      <div class="subtab-content" id="subtab-gaps">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" id="gap-panel-title">Employees Missing Address</h2>
+              <p class="panel-subtitle" id="gap-panel-desc">Showing employees with neither permanent nor temporary address on record.</p>
+            </div>
+            <div class="controls-bar">
+              <input type="text" id="input-gap-search" class="search-input" placeholder="Search by name, ID, phone...">
+              <button id="btn-export-gap-csv" class="btn-action">Export Current View (CSV)</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table" id="table-gap-data">
+              <thead>
+                <tr>
+                  <th>Excel Row</th>
+                  <th>Emp ID</th>
+                  <th>Employee Name</th>
+                  <th>Mobile</th>
+                  <th>PAN</th>
+                  <th>Aadhaar</th>
+                  <th>PF DOJ</th>
+                  <th>Designation</th>
+                </tr>
+              </thead>
+              <tbody id="gap-table-body">
+                <tr><td colspan="8" style="text-align:center; padding: 2rem;">Loading gap records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <span id="gap-pagination-info">Showing 0 of 0 records</span>
+            <div>
+              <button id="btn-gap-prev" class="page-btn" disabled>Previous</button>
+              <button id="btn-gap-next" class="page-btn" disabled>Next</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-Tab 2: Duplicate Clusters -->
+      <div class="subtab-content" id="subtab-duplicates" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Multi-Row Duplicate Clusters (view_duplicate_names)</h2>
+              <p class="panel-subtitle">Employees appearing in 2 to 4 different rows. Merging these rows resolves missing data!</p>
+            </div>
+            <div class="controls-bar">
+              <input type="text" id="input-dup-search" class="search-input" placeholder="Filter employee name...">
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table" id="table-dup-data">
+              <thead>
+                <tr>
+                  <th>Normalized Name</th>
+                  <th>Occurrences</th>
+                  <th>Excel Rows</th>
+                  <th>Emp Codes Across Rows</th>
+                  <th>PANs Found</th>
+                  <th>DOJs Found</th>
+                  <th>Designations Across Rows</th>
+                </tr>
+              </thead>
+              <tbody id="dup-table-body">
+                <tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading duplicate clusters...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
