@@ -33,7 +33,7 @@
       </button>
       <button class="nav-tab-btn" id="nav-btn-refined" data-page="page-refined">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-        3. Refined Data
+        3. Refined PF Data
       </button>
       <button class="nav-tab-btn" id="nav-btn-audit" data-page="page-audit">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -58,110 +58,109 @@
     <!-- ========================================================= -->
     <!-- PAGE 1: DB SCHEMA (Strictly Schema + Embedded SQL Console) -->
     <!-- ========================================================= -->
+    <!-- ========================================================= -->
+    <!-- PAGE 1: DB SCHEMA & SQL EXPLORER                          -->
+    <!-- ========================================================= -->
     <div class="page-view active" id="page-dbschema">
-      <div class="schema-workbench">
+      <div class="panel" style="padding: 1.25rem 1.5rem;">
         
-        <!-- Left: Simple Clean Sidebar -->
-        <aside class="tree-sidebar">
-          <div class="tree-search-box">
-            <input type="text" id="input-schema-search" class="search-input" style="width: 100%; margin-bottom: 0.6rem;" placeholder="Search table name...">
-            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
-              <button class="preset-chip active" data-schemacat="ALL">All</button>
-              <button class="preset-chip" data-schemacat="MASTER">Master (2)</button>
-              <button class="preset-chip" data-schemacat="PF_RAW">PF Raw (40)</button>
-              <button class="preset-chip" data-schemacat="REFINED">Refined PF (42)</button>
-              <button class="preset-chip" data-schemacat="VIEWS">Views (8)</button>
-            </div>
-          </div>
-          <div class="tree-container" id="tree-nav-container">
-            <!-- Dynamically populated clean table cards -->
-          </div>
-        </aside>
-
-        <!-- Right: Pure Schema Details + Embedded Console -->
-        <div class="panel" style="padding: 1.5rem;">
+        <!-- Top Toolbar: Table Selector Dropdown + 3 Subtab Pills -->
+        <div class="schema-top-toolbar">
           
-          <!-- Schema Header -->
-          <div class="panel-header" style="margin-bottom: 1.25rem;">
-            <div>
-              <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                <h2 class="panel-title" id="schema-table-name">raw_master_employees</h2>
-                <span class="badge-tag badge-info" id="schema-table-type">TABLE</span>
-                <span class="badge-tag badge-warning" id="schema-table-category">Master Raw</span>
-              </div>
-              <p class="panel-subtitle" id="schema-table-meta">70 Columns | 836 Rows on record</p>
-            </div>
-            <button id="btn-copy-ddl" class="btn-action">Copy SQL DDL</button>
-          </div>
-
-          <!-- Section 1: Columns Definition -->
-          <div style="margin-bottom: 1.5rem;">
-            <h3 style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 0.75rem;">
-              Columns Definition (PRAGMA table_info)
-            </h3>
-            <div class="table-responsive" style="max-height: 300px;">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>Column Name</th>
-                    <th>SQLite Type</th>
-                    <th>Not Null</th>
-                    <th>Default</th>
-                    <th>Primary Key</th>
-                  </tr>
-                </thead>
-                <tbody id="schema-columns-body">
-                  <tr><td colspan="6" style="text-align:center; padding: 2rem;">Loading schema...</td></tr>
-                </tbody>
-              </table>
+          <!-- Left: Grouped Table Dropdown & Metadata Badges -->
+          <div class="schema-toolbar-left">
+            <label for="select-schema-table-picker" style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+              Table:
+            </label>
+            <select id="select-schema-table-picker" class="search-input schema-table-dropdown" style="min-width: 320px; font-weight: 600; color: #38bdf8;">
+              <option value="">Loading database tables...</option>
+            </select>
+            
+            <div class="schema-badges-wrap" style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+              <span class="badge-tag badge-info" id="schema-table-type">TABLE</span>
+              <span class="badge-tag badge-warning" id="schema-table-category">Master Raw</span>
+              <span class="badge-tag badge-purple" id="schema-table-meta">70 Columns | 836 Rows</span>
             </div>
           </div>
 
-          <!-- Section 2: DDL Statement -->
-          <div style="margin-bottom: 1.5rem;">
-            <h3 style="font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 0.5rem;">
-              SQL DDL Definition (sqlite_master)
-            </h3>
-            <pre class="code-block" id="schema-ddl-code"></pre>
+          <!-- Right: 3 Subtab Pills + Copy DDL Action -->
+          <div class="schema-toolbar-right">
+            <button class="preset-chip active" id="pill-schema-cols" onclick="switchSchemaPill('cols')">
+              📋 Columns Schema
+            </button>
+            <button class="preset-chip" id="pill-schema-ddl" onclick="switchSchemaPill('ddl')">
+              📜 SQL DDL Definition
+            </button>
+            <button class="preset-chip" id="pill-schema-sql" onclick="switchSchemaPill('sql')">
+              ⚡ SQL Query Runner
+            </button>
+            <button id="btn-copy-ddl" class="btn-action" style="padding: 0.35rem 0.85rem; font-size: 0.78rem; margin-left: 0.35rem;">
+              Copy SQL DDL
+            </button>
           </div>
 
-          <!-- Section 3: Embedded Live SQL Console -->
-          <div class="embedded-sql-drawer">
-            <div class="panel-header" style="margin-bottom: 0.75rem;">
-              <div>
-                <h3 style="font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-                  Interactive SQL Console
-                </h3>
-                <p style="font-size: 0.75rem; color: var(--text-muted);">Execute read-only queries against this database.</p>
-              </div>
-              <button id="btn-run-sql" class="btn-action" style="background: var(--accent-blue); color: #fff;">
-                Run Query (Ctrl + Enter)
-              </button>
-            </div>
+        </div>
 
-            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
-              <span style="font-size: 0.72rem; color: var(--text-secondary); align-self: center;">Presets:</span>
+        <!-- Subview 1: Columns Definition Grid (PRAGMA table_info) -->
+        <div id="subview-schema-cols" class="schema-subview">
+          <div class="table-responsive" style="max-height: calc(100vh - 225px); min-height: 480px; overflow-y: auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width: 70px;"># CID</th>
+                  <th>Column Name</th>
+                  <th style="width: 160px;">SQLite Type</th>
+                  <th style="width: 140px;">Nullability</th>
+                  <th style="width: 160px;">Default Value</th>
+                  <th style="width: 140px;">Key Type</th>
+                </tr>
+              </thead>
+              <tbody id="schema-columns-body">
+                <tr><td colspan="6" style="text-align:center; padding: 2rem;">Loading schema...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Subview 2: SQL DDL Statement (sqlite_master) -->
+        <div id="subview-schema-ddl" class="schema-subview" style="display: none;">
+          <pre class="code-block" id="schema-ddl-code" style="max-height: calc(100vh - 225px); min-height: 480px; overflow: auto; padding: 1.25rem; font-size: 0.88rem; line-height: 1.6; border-radius: var(--radius-sm);"></pre>
+        </div>
+
+        <!-- Subview 3: Interactive Live SQL Console -->
+        <div id="subview-schema-sql" class="schema-subview" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+              <span style="font-size: 0.72rem; color: var(--text-secondary); font-weight: 700;">Query Presets:</span>
+              <button class="preset-chip active" id="btn-preset-select50" onclick="injectTableQuery('select50')">SELECT * LIMIT 50</button>
+              <button class="preset-chip" id="btn-preset-count" onclick="injectTableQuery('count')">SELECT COUNT(*)</button>
               <button class="preset-chip" data-sql="SELECT * FROM view_kpi_metrics;">KPI View</button>
               <button class="preset-chip" data-sql="SELECT emp_name, mobile, pan, pf_doj FROM view_missing_address LIMIT 20;">Missing Address</button>
               <button class="preset-chip" data-sql="SELECT emp_name, mobile, aadhaar FROM view_missing_pan LIMIT 20;">Missing PAN</button>
               <button class="preset-chip" data-sql="SELECT norm_name, occurrence_count, excel_rows FROM view_duplicate_names WHERE occurrence_count >= 3;">3+ Duplicates</button>
               <button class="preset-chip" data-sql="SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') ORDER BY name;">List All Tables</button>
             </div>
-
-            <textarea id="sql-query-input" class="sql-textarea" placeholder="SELECT * FROM raw_master_employees LIMIT 10;">SELECT * FROM view_kpi_metrics;</textarea>
-
-            <div class="table-responsive" style="max-height: 250px; margin-top: 0.75rem;">
-              <table class="data-table" id="table-sql-results">
-                <thead id="sql-results-headers"></thead>
-                <tbody id="sql-results-body">
-                  <tr><td style="text-align:center; padding: 1.5rem; color: var(--text-muted);">Run a query above to see live results...</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <button id="btn-run-sql" class="btn-action" style="background: var(--accent-blue); color: #fff; padding: 0.45rem 1.15rem; font-size: 0.82rem;">
+              Run Query (Ctrl + Enter)
+            </button>
           </div>
 
+          <textarea id="sql-query-input" class="sql-textarea" rows="3" style="width: 100%; min-height: 80px; max-height: 130px; font-family: 'Consolas', monospace; font-size: 0.88rem; padding: 0.75rem 1rem; background: #0b1120; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #38bdf8; resize: vertical; margin-bottom: 0.75rem;" placeholder="SELECT * FROM [table] LIMIT 50;">SELECT * FROM raw_master_employees LIMIT 50;</textarea>
+
+          <div class="table-responsive" style="max-height: calc(100vh - 350px); min-height: 380px; overflow-y: auto;">
+            <table class="data-table" id="table-sql-results">
+              <thead id="sql-results-headers"></thead>
+              <tbody id="sql-results-body">
+                <tr><td style="text-align:center; padding: 2rem; color: var(--text-muted);">Run query above or select a table to see live records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem; font-size: 0.75rem; color: var(--text-muted);">
+            <span>Read-only queries supported (SELECT / PRAGMA)</span>
+            <span id="sql-results-stat" style="color: var(--accent-emerald); font-weight: 600;"></span>
+          </div>
         </div>
 
       </div>
@@ -220,49 +219,32 @@
     <!-- ========================================================= -->
     <div class="page-view" id="page-refined">
       
-      <!-- Top Refined KPI Ribbon -->
-      <section class="kpi-section" style="margin-bottom: 1.5rem;">
-        <div class="kpi-grid">
-          <div class="kpi-card tone-info">
-            <div class="kpi-label">
-              <span>Refined Tables</span>
-              <span class="badge-tag badge-info">Standardized</span>
-            </div>
-            <div class="kpi-value" id="kpi-refine-tables">44</div>
-            <div class="kpi-subtext">41 sheets + history + members + sub-exits</div>
-          </div>
-
-          <div class="kpi-card tone-purple">
-            <div class="kpi-label">
-              <span>Unique PF Members</span>
-              <span class="badge-tag badge-purple">Golden Profile</span>
-            </div>
-            <div class="kpi-value" id="kpi-refine-members">697</div>
-            <div class="kpi-subtext">Deduplicated across 2022-2026</div>
-          </div>
-
-          <div class="kpi-card tone-info">
-            <div class="kpi-label">
-              <span>Verified UANs</span>
-              <span class="badge-tag badge-info">EPFO Match</span>
-            </div>
-            <div class="kpi-value" id="kpi-refine-uan">559</div>
-            <div class="kpi-subtext">12-digit statutory UANs</div>
-          </div>
-
-          <div class="kpi-card tone-danger">
-            <div class="kpi-label">
-              <span>Confirmed Exits</span>
-              <span class="badge-tag badge-danger">Relieved</span>
-            </div>
-            <div class="kpi-value" id="kpi-refine-exits">555</div>
-            <div class="kpi-subtext">From 5 exit registers + 23 sub-tables</div>
-          </div>
+      <!-- Compact Top Stat Pills Bar -->
+      <div class="stat-pills-bar">
+        <div class="stat-pill">
+          <span class="stat-pill-label">Refined Tables:</span>
+          <span class="stat-pill-val" id="kpi-refine-tables">44</span>
+          <span class="badge-tag badge-info">41 Sheets + Master</span>
         </div>
-      </section>
+        <div class="stat-pill">
+          <span class="stat-pill-label">Unique Members:</span>
+          <span class="stat-pill-val" id="kpi-refine-members">697</span>
+          <span class="badge-tag badge-purple">Golden Profiles</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-pill-label">Verified UANs:</span>
+          <span class="stat-pill-val" id="kpi-refine-uan">559</span>
+          <span class="badge-tag badge-info">EPFO Match</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-pill-label">Confirmed Exits:</span>
+          <span class="stat-pill-val" id="kpi-refine-exits">555</span>
+          <span class="badge-tag badge-danger">5 Exits + 23 Sub-tables</span>
+        </div>
+      </div>
 
       <!-- Subtab Navigation -->
-      <div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
         <button class="preset-chip active" id="subtab-btn-members" onclick="switchRefineSubtab('members')">👥 Unique Member Profiles (697)</button>
         <button class="preset-chip" id="subtab-btn-embedded-exits" onclick="switchRefineSubtab('embedded-exits')">🚪 Embedded Monthly Exits (111)</button>
         <button class="preset-chip" id="subtab-btn-explorer" onclick="switchRefineSubtab('explorer')">📄 Refined Sheet Explorer (41 Sheets)</button>
@@ -275,14 +257,14 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">PF Unique Member Directory (<code>refine_pf_unique_members</code>)</h2>
-            <p class="panel-subtitle">Deduplicated golden employee profiles compiled from all 2,564 longitudinal PF rows.</p>
+            <p class="panel-subtitle">Deduplicated golden employee profiles compiled from all 2,743 longitudinal PF rows.</p>
           </div>
           <div class="controls-bar">
             <input type="text" id="input-member-search" class="search-input" placeholder="Search name, PAN, UAN..." oninput="onMemberSearchChange()">
           </div>
         </div>
 
-        <div class="table-responsive" style="max-height: 550px;">
+        <div class="table-responsive">
           <table class="data-table" id="table-unique-members">
             <thead>
               <tr>
@@ -324,7 +306,7 @@
           </div>
         </div>
 
-        <div class="table-responsive" style="max-height: 550px;">
+        <div class="table-responsive">
           <table class="data-table" id="table-embedded-exits">
             <thead>
               <tr>
@@ -357,7 +339,7 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title" id="refine-explorer-title">Refined Sheet Data Grid</h2>
-            <p class="panel-subtitle" id="refine-explorer-subtitle">Browse clean standardized rows for any of the 40 monthly or exit registers.</p>
+            <p class="panel-subtitle" id="refine-explorer-subtitle">Browse clean standardized rows for any of the 41 monthly or exit registers.</p>
           </div>
           <div class="controls-bar" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
             <select id="select-refine-sheet-picker" class="search-input" style="min-width: 250px; padding: 0.5rem 0.75rem; cursor: pointer;">
@@ -367,7 +349,7 @@
           </div>
         </div>
 
-        <div class="table-responsive" style="max-height: 550px;">
+        <div class="table-responsive">
           <table class="data-table" id="table-refine-sheet-data">
             <thead id="refine-sheet-headers"></thead>
             <tbody id="refine-sheet-body">
@@ -390,14 +372,14 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Sheet Refinement & Canonical Mapping Registry</h2>
-            <p class="panel-subtitle">All 40 PF sheets standardized with 1-to-1 canonical tables and verified row counts.</p>
+            <p class="panel-subtitle">All 41 PF sheets standardized with 1-to-1 canonical tables and verified row counts.</p>
           </div>
           <div class="controls-bar">
             <input type="text" id="input-refine-search" class="search-input" placeholder="Filter sheet name...">
           </div>
         </div>
 
-        <div class="table-responsive" style="max-height: 480px;">
+        <div class="table-responsive">
           <table class="data-table" id="table-refine-mapping">
             <thead>
               <tr>

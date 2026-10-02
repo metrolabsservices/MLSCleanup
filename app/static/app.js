@@ -6,7 +6,7 @@ const state = {
   // DB Schema State
   schemaTables: [],
   schemaSelectedTable: 'raw_master_employees',
-  schemaSearch: '',
+  schemaActivePill: 'cols',
   
   // Raw Data State
   rawCurrentTable: 'raw_master_employees',
@@ -96,27 +96,14 @@ function setupEventListeners() {
   });
 
   // --- DB Schema Page Listeners ---
-  let schemaSearchTimeout;
-  const schemaSearchInput = document.getElementById('input-schema-search');
-  if (schemaSearchInput) {
-    schemaSearchInput.addEventListener('input', (e) => {
-      clearTimeout(schemaSearchTimeout);
-      schemaSearchTimeout = setTimeout(() => {
-        state.schemaSearch = e.target.value;
-        renderHierarchicalTree();
-      }, 200);
+  const schemaPicker = document.getElementById('select-schema-table-picker');
+  if (schemaPicker) {
+    schemaPicker.addEventListener('change', (e) => {
+      if (e.target.value) {
+        selectSchemaTable(e.target.value);
+      }
     });
   }
-
-  // Schema Category Chips (All, Master, PF, Exit, Views)
-  document.querySelectorAll('[data-schemacat]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-schemacat]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.schemaCategoryFilter = btn.getAttribute('data-schemacat');
-      renderHierarchicalTree();
-    });
-  });
 
   const btnCopyDdl = document.getElementById('btn-copy-ddl');
   if (btnCopyDdl) {
@@ -130,17 +117,28 @@ function setupEventListeners() {
   }
 
   // Embedded SQL Console Listeners
-  document.getElementById('btn-run-sql').addEventListener('click', executeCustomSQL);
-  document.getElementById('sql-query-input').addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.key === 'Enter') {
-      executeCustomSQL();
-    }
-  });
+  const btnRunSql = document.getElementById('btn-run-sql');
+  if (btnRunSql) {
+    btnRunSql.addEventListener('click', executeCustomSQL);
+  }
+  
+  const sqlInput = document.getElementById('sql-query-input');
+  if (sqlInput) {
+    sqlInput.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'Enter') {
+        executeCustomSQL();
+      }
+    });
+  }
 
   document.querySelectorAll('.preset-chip[data-sql]').forEach(chip => {
     chip.addEventListener('click', () => {
       const sql = chip.getAttribute('data-sql');
-      document.getElementById('sql-query-input').value = sql;
+      const input = document.getElementById('sql-query-input');
+      if (input) input.value = sql;
+      if (state.schemaActivePill !== 'sql') {
+        switchSchemaPill('sql');
+      }
       executeCustomSQL();
     });
   });
@@ -304,148 +302,177 @@ function switchAuditSubTab(subtabId) {
 
 
 // =========================================================
-// 1. DB SCHEMA: HIERARCHICAL TREE & SCHEMA CONTROLLER
+// 1. DB SCHEMA: TOP TOOLBAR, PILLS & INTERACTIVE SQL CONTROLLER
 // =========================================================
 
-async function loadSchemaTables() {
-  const container = document.getElementById('tree-nav-container');
-  if (container) container.innerHTML = `<div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.8rem;">Loading SQLite structure...</div>`;
+window.switchSchemaPill = function(pillKey) {
+  state.schemaActivePill = pillKey;
+  
+  // Toggle active pill chips
+  document.getElementById('pill-schema-cols')?.classList.toggle('active', pillKey === 'cols');
+  document.getElementById('pill-schema-ddl')?.classList.toggle('active', pillKey === 'ddl');
+  document.getElementById('pill-schema-sql')?.classList.toggle('active', pillKey === 'sql');
+  
+  // Toggle subviews
+  const colsView = document.getElementById('subview-schema-cols');
+  const ddlView = document.getElementById('subview-schema-ddl');
+  const sqlView = document.getElementById('subview-schema-sql');
+  
+  if (colsView) colsView.style.display = (pillKey === 'cols') ? 'block' : 'none';
+  if (ddlView) ddlView.style.display = (pillKey === 'ddl') ? 'block' : 'none';
+  if (sqlView) sqlView.style.display = (pillKey === 'sql') ? 'block' : 'none';
+  
+  // If switching to SQL, ensure query is populated and auto-execute if blank
+  if (pillKey === 'sql') {
+    const input = document.getElementById('sql-query-input');
+    if (input && (!input.value || !input.value.trim())) {
+      input.value = `SELECT * FROM [${state.schemaSelectedTable}] LIMIT 50;`;
+    }
+    const tbody = document.getElementById('sql-results-body');
+    if (tbody && tbody.innerText.includes('Run query above or select a table')) {
+      executeCustomSQL();
+    }
+  }
+};
 
+window.injectTableQuery = function(type) {
+  const input = document.getElementById('sql-query-input');
+  if (!input) return;
+  
+  const currentTable = state.schemaSelectedTable || 'raw_master_employees';
+  if (type === 'select50') {
+    input.value = `SELECT * FROM [${currentTable}] LIMIT 50;`;
+  } else if (type === 'count') {
+    input.value = `SELECT COUNT(*) AS total_rows FROM [${currentTable}];`;
+  }
+  
+  if (state.schemaActivePill !== 'sql') {
+    switchSchemaPill('sql');
+  }
+  executeCustomSQL();
+};
+
+function populateSchemaTablePicker() {
+  const picker = document.getElementById('select-schema-table-picker');
+  if (!picker || !state.schemaTables || state.schemaTables.length === 0) return;
+
+  // Categorize tables
+  const masterRaw = [];
+  const refinedPf = [];
+  const pfRaw = [];
+  const dynamicViews = [];
+  const catalogsOther = [];
+
+  state.schemaTables.forEach(t => {
+    if (t.name.startsWith('raw_master_')) {
+      masterRaw.push(t);
+    } else if (t.name.startsWith('refine_pf_')) {
+      refinedPf.push(t);
+    } else if (t.name.startsWith('raw_pf_')) {
+      pfRaw.push(t);
+    } else if (t.type === 'view') {
+      dynamicViews.push(t);
+    } else {
+      catalogsOther.push(t);
+    }
+  });
+
+  // Sort master refined so unique_members, all_history, embedded_exits come first
+  const priorityRefined = ['refine_pf_unique_members', 'refine_pf_all_history', 'refine_pf_embedded_exits'];
+  refinedPf.sort((a, b) => {
+    const idxA = priorityRefined.indexOf(a.name);
+    const idxB = priorityRefined.indexOf(b.name);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  const renderGroup = (label, tables) => {
+    if (tables.length === 0) return '';
+    return `<optgroup label="${label} (${tables.length})">
+      ${tables.map(t => `<option value="${t.name}">${t.name} (${t.row_count.toLocaleString()} rows)</option>`).join('')}
+    </optgroup>`;
+  };
+
+  picker.innerHTML = [
+    renderGroup('Refined PF Master & Sheets', refinedPf),
+    renderGroup('Master Raw Workbooks', masterRaw),
+    renderGroup('PF Raw Monthly Sheets', pfRaw),
+    renderGroup('Dynamic SQL Views', dynamicViews),
+    renderGroup('Catalogs & Staging Tables', catalogsOther)
+  ].join('');
+
+  picker.value = state.schemaSelectedTable || 'raw_master_employees';
+}
+
+async function loadSchemaTables() {
   try {
     const res = await fetch('/api/db/tables');
     if (!res.ok) throw new Error('Failed to load database tables');
     const data = await res.json();
     state.schemaTables = data.tables;
 
-    renderHierarchicalTree();
-
     // Default select table
     if (!state.schemaSelectedTable || !data.tables.some(t => t.name === state.schemaSelectedTable)) {
-      state.schemaSelectedTable = 'raw_master_employees';
+      state.schemaSelectedTable = 'refine_pf_all_history';
     }
+
+    populateSchemaTablePicker();
     selectSchemaTable(state.schemaSelectedTable);
   } catch (err) {
-    if (container) container.innerHTML = `<div style="color: var(--accent-rose); padding: 1rem;">${err.message}</div>`;
+    console.error('Error loading schema tables:', err);
   }
-}
-
-function renderHierarchicalTree() {
-  const container = document.getElementById('tree-nav-container');
-  if (!container) return;
-
-  const term = (state.schemaSearch || '').toLowerCase().trim();
-  const selectedCat = state.schemaCategoryFilter || 'ALL';
-
-  // Filter tables
-  const filtered = state.schemaTables.filter(t => {
-    const name = t.name.toLowerCase();
-    const matchSearch = !term || name.includes(term);
-    
-    let cat = 'OTHER';
-    if (t.name.startsWith('raw_master_')) cat = 'MASTER';
-    else if (t.type === 'view') cat = 'VIEWS';
-    else if (t.name.startsWith('refine_pf_')) cat = 'REFINED';
-    else if (t.name.startsWith('raw_pf_')) cat = 'PF_RAW';
-    
-    let matchCat = true;
-    if (selectedCat === 'MASTER') matchCat = (cat === 'MASTER');
-    else if (selectedCat === 'PF_RAW' || selectedCat === 'PF') matchCat = (cat === 'PF_RAW');
-    else if (selectedCat === 'REFINED') matchCat = (cat === 'REFINED');
-    else if (selectedCat === 'VIEWS') matchCat = (cat === 'VIEWS');
-
-    return matchSearch && matchCat;
-  });
-
-  if (filtered.length === 0) {
-    container.innerHTML = `<div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.85rem;">No tables found matching criteria.</div>`;
-    return;
-  }
-
-  container.innerHTML = filtered.map(t => {
-    const isSelected = t.name === state.schemaSelectedTable;
-    
-    // Label category
-    let sublabel = 'Table';
-    let badgeTone = 'badge-info';
-    if (t.name.startsWith('raw_master_')) {
-      sublabel = 'Master Workbook';
-      badgeTone = 'badge-info';
-    } else if (t.name === 'refine_pf_unique_members') {
-      sublabel = 'Golden PF Profile';
-      badgeTone = 'badge-purple';
-    } else if (t.name === 'refine_pf_all_history') {
-      sublabel = 'Unified PF History';
-      badgeTone = 'badge-purple';
-    } else if (t.name.startsWith('refine_pf_')) {
-      sublabel = 'Standardized PF';
-      badgeTone = 'badge-purple';
-    } else if (t.type === 'view') {
-      sublabel = 'Dynamic View';
-      badgeTone = 'badge-warning';
-    } else if (t.name.includes('exit')) {
-      sublabel = 'Exit Register';
-      badgeTone = 'badge-danger';
-    } else if (t.name.startsWith('raw_pf_')) {
-      sublabel = 'PF Monthly Sheet';
-      badgeTone = 'badge-tag';
-    }
-
-    return `
-      <div class="tree-item ${isSelected ? 'active' : ''}" onclick="selectSchemaTable('${t.name}')">
-        <div style="display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; flex: 1;">
-          <span style="font-weight: 700; color: ${isSelected ? '#ffffff' : '#f1f5f9'}; font-size: 0.85rem; word-break: break-all;">
-            ${t.name}
-          </span>
-          <span style="font-size: 0.7rem; color: ${isSelected ? '#93c5fd' : '#94a3b8'};">
-            ${sublabel}
-          </span>
-        </div>
-        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; margin-left: 0.5rem; flex-shrink: 0;">
-          <span class="badge-tag ${badgeTone}" style="font-size: 0.65rem; padding: 0.15rem 0.45rem;">
-            ${t.row_count} rows
-          </span>
-          <span style="font-size: 0.68rem; color: #94a3b8;">
-            ${t.col_count} cols
-          </span>
-        </div>
-      </div>
-    `;
-  }).join('');
 }
 
 window.selectSchemaTable = async function(tableName) {
   state.schemaSelectedTable = tableName;
-  renderHierarchicalTree();
+  
+  const picker = document.getElementById('select-schema-table-picker');
+  if (picker && picker.value !== tableName) {
+    picker.value = tableName;
+  }
 
   const colsBody = document.getElementById('schema-columns-body');
   const ddlPre = document.getElementById('schema-ddl-code');
-  if (colsBody) colsBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 2rem;">Loading schema definition...</td></tr>`;
-  if (ddlPre) ddlPre.textContent = 'Loading DDL...';
+  if (colsBody) colsBody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding: 2rem;">Loading schema definition for <strong>${escapeHtml(tableName)}</strong>...</td></tr>`;
+  if (ddlPre) ddlPre.textContent = `Loading DDL for ${tableName}...`;
+
+  // Pre-inject select query into SQL Console
+  const sqlInput = document.getElementById('sql-query-input');
+  if (sqlInput) {
+    sqlInput.value = `SELECT * FROM [${tableName}] LIMIT 50;`;
+  }
 
   try {
     const res = await fetch(`/api/db/table/${tableName}/schema`);
     if (!res.ok) throw new Error('Failed to load table schema');
     const data = await res.json();
 
-    // Update Header
-    document.getElementById('schema-table-name').textContent = data.name;
-    document.getElementById('schema-table-type').textContent = data.type.toUpperCase();
+    // Update Badges
+    const typeBadge = document.getElementById('schema-table-type');
+    if (typeBadge) typeBadge.textContent = data.type.toUpperCase();
     
     let cat = 'Master Raw';
     if (data.name.startsWith('raw_pf_')) cat = 'PF Raw';
+    else if (data.name.startsWith('refine_pf_')) cat = 'Refined PF';
     else if (data.type === 'view') cat = 'Dynamic View';
     else if (!data.name.startsWith('raw_')) cat = 'Catalog';
-    document.getElementById('schema-table-category').textContent = cat;
-    document.getElementById('schema-table-meta').textContent = `${data.col_count} Columns | ${data.row_count} Rows on record in database`;
+    
+    const catBadge = document.getElementById('schema-table-category');
+    if (catBadge) catBadge.textContent = cat;
+
+    const metaBadge = document.getElementById('schema-table-meta');
+    if (metaBadge) metaBadge.textContent = `${data.col_count} Columns | ${data.row_count.toLocaleString()} Rows`;
 
     // Render Columns table
     if (colsBody) {
       colsBody.innerHTML = data.columns.map(c => `
         <tr>
-          <td><code>${c.cid}</code></td>
-          <td><strong>${escapeHtml(c.name)}</strong></td>
-          <td><span class="badge-tag badge-info" style="font-size: 0.7rem;">${escapeHtml(c.type)}</span></td>
-          <td>${c.notnull ? '<span class="badge-tag badge-danger">NOT NULL</span>' : '<span style="color:var(--text-muted);">NULLABLE</span>'}</td>
+          <td><code style="color: #94a3b8;">${c.cid}</code></td>
+          <td><strong style="color: #f8fafc;">${escapeHtml(c.name)}</strong></td>
+          <td><span class="badge-tag badge-info" style="font-size: 0.72rem;">${escapeHtml(c.type)}</span></td>
+          <td>${c.notnull ? '<span class="badge-tag badge-danger">NOT NULL</span>' : '<span style="color:var(--text-muted); font-size: 0.75rem;">NULLABLE</span>'}</td>
           <td><code>${c.dflt_value !== null ? escapeHtml(String(c.dflt_value)) : '-'}</code></td>
           <td>${c.pk ? '<span class="badge-tag badge-warning">PRIMARY KEY</span>' : '-'}</td>
         </tr>
@@ -454,8 +481,13 @@ window.selectSchemaTable = async function(tableName) {
 
     // Render DDL
     if (ddlPre) ddlPre.textContent = data.sql || `-- No SQL definition available for ${data.name}`;
+
+    // If currently on SQL runner subview, execute immediately to display records
+    if (state.schemaActivePill === 'sql') {
+      executeCustomSQL();
+    }
   } catch (err) {
-    if (colsBody) colsBody.innerHTML = `<tr><td colspan="6" style="color:var(--accent-rose);">${err.message}</td></tr>`;
+    if (colsBody) colsBody.innerHTML = `<tr><td colspan="6" style="color:var(--accent-rose); padding: 1.5rem;">${err.message}</td></tr>`;
     if (ddlPre) ddlPre.textContent = err.message;
   }
 };
@@ -467,7 +499,11 @@ async function executeCustomSQL() {
 
   const thead = document.getElementById('sql-results-headers');
   const tbody = document.getElementById('sql-results-body');
-  tbody.innerHTML = `<tr><td style="text-align:center; padding: 1.5rem;">Executing query in SQLite...</td></tr>`;
+  const statSpan = document.getElementById('sql-results-stat');
+  tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem;">Executing query in SQLite...</td></tr>`;
+  if (statSpan) statSpan.textContent = 'Executing...';
+
+  const tStart = performance.now();
 
   try {
     const res = await fetch('/api/query', {
@@ -477,17 +513,21 @@ async function executeCustomSQL() {
     });
 
     const data = await res.json();
+    const tDuration = Math.round(performance.now() - tStart);
+
     if (!res.ok) throw new Error(data.detail || 'SQL Query execution failed');
 
     if (!data.columns || data.columns.length === 0) {
       thead.innerHTML = '';
       tbody.innerHTML = `<tr><td style="text-align:center; padding: 1.5rem;">Query executed with 0 result columns.</td></tr>`;
+      if (statSpan) statSpan.textContent = `Executed in ${tDuration}ms (0 columns)`;
       return;
     }
 
-    thead.innerHTML = `<tr>${data.columns.map(c => `<th>${c}</th>`).join('')}</tr>`;
+    thead.innerHTML = `<tr>${data.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
     if (data.rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${data.columns.length}" style="text-align:center; padding: 1.5rem;">0 rows returned.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${data.columns.length}" style="text-align:center; padding: 2rem; color: var(--text-muted);">0 rows returned.</td></tr>`;
+      if (statSpan) statSpan.textContent = `Returned 0 rows in ${tDuration}ms`;
       return;
     }
 
@@ -496,9 +536,14 @@ async function executeCustomSQL() {
         ${data.columns.map(c => `<td>${escapeHtml(String(r[c] !== null && r[c] !== undefined ? r[c] : ''))}</td>`).join('')}
       </tr>
     `).join('');
+
+    if (statSpan) {
+      statSpan.textContent = `Returned ${data.count.toLocaleString()} rows (${data.columns.length} cols) in ${tDuration}ms`;
+    }
   } catch (err) {
     thead.innerHTML = '';
-    tbody.innerHTML = `<tr><td style="text-align:center; padding: 1.5rem; color: var(--accent-rose);"><strong>SQL Error:</strong> ${err.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem; color: var(--accent-rose);"><strong>SQL Error:</strong> ${escapeHtml(err.message)}</td></tr>`;
+    if (statSpan) statSpan.textContent = 'Query failed';
   }
 }
 

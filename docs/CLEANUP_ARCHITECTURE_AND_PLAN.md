@@ -50,14 +50,17 @@ All metrics in the system are computed via live SQLite views:
 
 ### C. Web Application & Dashboard Architecture
 Built with **FastAPI** (`app/server.py`) and a modern vanilla **HTML/CSS/JS** client (`app/static/`):
-- **Page 1: 🗄️ DB Schema**:
-  - Pure schema documentation: no KPI clutter, no sample data.
-  - Left panel: Searchable table selector with category filter pills (`All`, `Master`, `PF`, `Exit`, `Views`).
-  - Right panel: Columns definition table (`PRAGMA table_info`), SQL DDL code block with Copy button.
-  - Bottom panel: Embedded interactive SQL Console with 1-click presets and live query execution.
+- **Page 1: 🗄️ DB Schema (Full-Width Workbench & SQL Explorer)**:
+  - **Full-Width Workable Canvas**: Redesigned to span 100% viewport width without cramped sidebars, dynamically expanding vertically on zoom-out (e.g. 75% zoom) to display dozens of columns and rows comfortably.
+  - **Top Toolbar Dropdown**: Categorized `<select>` dropdown grouping all 98 tables and views into optgroups (`Refined PF Master & Sheets`, `Master Raw Workbooks`, `PF Raw Monthly Sheets`, `Dynamic SQL Views`, `Catalogs & Staging Tables`) with row counts and metadata badges (`TABLE`/`VIEW`, Category, Rows & Cols).
+  - **3 Subtab Pills**:
+    1. `📋 Columns Schema`: Full-width `PRAGMA table_info` grid showing CID, Column Name, SQLite Type, Nullability, Default Value, and Primary Key.
+    2. `📜 SQL DDL Definition`: Syntax-formatted `sqlite_master` DDL statement with a 1-click **Copy SQL DDL** button.
+    3. `⚡ SQL Query Runner`: Interactive live SQL console auto-injected with `SELECT * FROM [<selected_table>] LIMIT 50;` on table switch, with 1-click presets (`LIMIT 50`, `COUNT(*)`, `KPI View`, etc.), and execution timing metrics.
 - **Page 2: 📄 Raw Data**:
   - Full data grid explorer for `raw_master_employees`, `raw_master_interns`, and all 41 `raw_pf_*` tables with search and pagination.
-- **Page 3: 🧹 Refined Data**:
+- **Page 3: 🧹 Refined PF Data**:
+  - Compact `.stat-pills-bar` displaying live summary metrics (Refined Tables: 44, Unique Members: 697, Verified UANs: 559, Confirmed Exits: 555).
   - Interactive Sub-Views:
     1. **Unique PF Member Profiles**: Deduplicated golden profiles (697 individuals) with live search and pagination.
     2. **Embedded Monthly Exits Master Grid**: 111 exit records extracted from monthly sheet sub-tables (`refine_pf_embedded_exits`).
