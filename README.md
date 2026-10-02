@@ -28,7 +28,7 @@ The application features a clean, 4-tier navigation layout:
 | :--- | :--- |
 | **1. 🗄️ DB Schema** | **Pure schema dictionary & interactive SQL console.** Browse all 98 tables & views, view column definitions (`PRAGMA table_info`), copy DDL code, and run custom queries via the embedded SQL console. |
 | **2. 📄 Raw Data** | **Verbatim spreadsheet data explorer.** Inspect `raw_master_employees`, `raw_master_interns`, and all 41 `raw_pf_*` monthly/exit tables with multi-field search and pagination. |
-| **3. 🧹 Refined Data** | **Interactive refined data center & canonical specs.** Browse 697 deduplicated **Unique Member Profiles**, explore 111 embedded monthly exits (`refine_pf_embedded_exits`), explore all 41 standardized registers with sheet-by-sheet dropdown picker, and monitor mapping registry (100% refined). |
+| **3. 🧹 Refined Data** | **Interactive refined data center & canonical specs.** Browse 430 deduplicated **Unique Member Profiles**, explore 111 embedded monthly exits (`refine_pf_embedded_exits`), explore all 41 standardized registers with sheet-by-sheet dropdown picker, and monitor mapping registry (100% refined). |
 | **4. 📊 Audit & Cleanup** | **Dynamic KPI ribbon & resolution tools.** Real-time counters for statutory gaps (Missing PAN, Address, Bank, UAN), interactive Gaps Checklist with CSV export, and Duplicate Clusters viewer. |
 
 ---
@@ -39,7 +39,8 @@ All metrics are computed dynamically via SQLite views (`database/mls_employees.d
 
 - **Master Rows Ingested**: 836 rows (722 valid employee records after filtering blank rows/stubs).
 - **PF Rows Ingested**: 2,797 records across 41 sheets (35 monthly rosters + 5 exit registers).
-- **Unique PF Member Profiles**: 697 deduplicated golden profiles (559 verified UANs, 555 confirmed exits).
+- **Refined PF All History**: 2,743 rows across all 41 sheets (faithful Excel audit ledger).
+- **Unique PF Member Profiles**: 430 true deduplicated golden profiles (369 verified UANs, 284 confirmed exits, 0 duplicate statutory IDs).
 - **Estimated Unique Individuals**: ~389 to 418 distinct employees.
 - **Duplicate Multi-Row Clusters**: **129 individuals** appear across 2 to 4 separate rows in the master sheet.
 - **Critical Statutory Gaps to Resolve**:
