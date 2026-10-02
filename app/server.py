@@ -204,6 +204,8 @@ def get_all_db_tables():
                 category = "Master Raw"
             elif name.startswith("raw_pf_"):
                 category = "PF Raw"
+            elif name.startswith("refine_pf_"):
+                category = "Refined PF"
             elif name in ("pf_sheet_catalog", "pf_sheet_mapping", "ingestion_sources", "staging_records", "employees_master"):
                 category = "Catalogs & Schemas"
             elif name.startswith("view_"):
@@ -347,6 +349,119 @@ def get_pf_sheet_data(
         return {
             "table": table_name,
             "columns": columns,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "rows": rows
+        }
+    finally:
+        conn.close()
+
+@app.get("/api/table/{table_name}/data")
+def get_any_table_data(
+    table_name: str,
+    search: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0
+):
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT name, type FROM sqlite_master WHERE (type='table' OR type='view') AND name=?;", (table_name,))
+        meta = cur.fetchone()
+        if not meta:
+            raise HTTPException(status_code=404, detail=f"Table or view '{table_name}' not found.")
+            
+        cur.execute(f'PRAGMA table_info([{table_name}]);')
+        columns = [r["name"] for r in cur.fetchall()]
+        
+        where_sql = ""
+        params = []
+        if search and search.strip():
+            # Search across first 8 columns
+            search_cols = columns[:8]
+            clause = " OR ".join([f'CAST([{col}] AS TEXT) LIKE ?' for col in search_cols])
+            where_sql = f" WHERE {clause} "
+            params = [f"%{search.strip()}%"] * len(search_cols)
+            
+        cur.execute(f'SELECT COUNT(*) FROM [{table_name}]{where_sql};', params)
+        total = cur.fetchone()[0]
+        
+        cur.execute(f'SELECT * FROM [{table_name}]{where_sql} LIMIT ? OFFSET ?;', params + [limit, offset])
+        rows = [dict(r) for r in cur.fetchall()]
+        
+        return {
+            "table": table_name,
+            "type": meta["type"],
+            "columns": columns,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "rows": rows
+        }
+    finally:
+        conn.close()
+
+@app.get("/api/refined/summary")
+def get_refined_summary():
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        # Count refined tables
+        cur.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'refine_pf_%';")
+        total_refined_tables = cur.fetchone()[0]
+        
+        # Check history rows
+        cur.execute("SELECT COUNT(*) FROM refine_pf_all_history;")
+        total_history_rows = cur.fetchone()[0]
+        
+        # Check unique members stats
+        cur.execute("""
+            SELECT 
+                COUNT(*) as total_members,
+                COUNT(uan) as with_uan,
+                COUNT(pan) as with_pan,
+                COUNT(aadhaar) as with_aadhaar,
+                SUM(CASE WHEN employment_status = 'EXITED' THEN 1 ELSE 0 END) as exited_members,
+                SUM(CASE WHEN employment_status = 'ACTIVE_IN_PF' THEN 1 ELSE 0 END) as active_members
+            FROM refine_pf_unique_members;
+        """)
+        stats = dict(cur.fetchone())
+        
+        return {
+            "total_refined_tables": total_refined_tables,
+            "total_history_rows": total_history_rows,
+            "unique_members": stats
+        }
+    except Exception as e:
+        return {"error": str(e)}
+    finally:
+        conn.close()
+
+@app.get("/api/refined/embedded-exits")
+def get_refined_embedded_exits(search: str = "", limit: int = 50, offset: int = 0):
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        where_clause = ""
+        params = []
+        if search:
+            where_clause = " WHERE emp_name LIKE ? OR uan LIKE ? OR source_sheet_name LIKE ?"
+            s_param = f"%{search.strip()}%"
+            params = [s_param, s_param, s_param]
+
+        cur.execute(f"SELECT COUNT(*) FROM refine_pf_embedded_exits{where_clause}", params)
+        total = cur.fetchone()[0]
+
+        cur.execute(f"""
+            SELECT id, emp_name, uan, doj, exit_date, source_sheet_name, raw_excel_row_num, notes 
+            FROM refine_pf_embedded_exits{where_clause}
+            ORDER BY source_sheet_name, raw_excel_row_num
+            LIMIT ? OFFSET ?
+        """, params + [limit, offset])
+        rows = [dict(r) for r in cur.fetchall()]
+
+        return {
             "total": total,
             "limit": limit,
             "offset": offset,

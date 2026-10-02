@@ -68,8 +68,8 @@
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
               <button class="preset-chip active" data-schemacat="ALL">All</button>
               <button class="preset-chip" data-schemacat="MASTER">Master (2)</button>
-              <button class="preset-chip" data-schemacat="PF">PF (40)</button>
-              <button class="preset-chip" data-schemacat="EXIT">Exit (4)</button>
+              <button class="preset-chip" data-schemacat="PF_RAW">PF Raw (40)</button>
+              <button class="preset-chip" data-schemacat="REFINED">Refined PF (42)</button>
               <button class="preset-chip" data-schemacat="VIEWS">Views (8)</button>
             </div>
           </div>
@@ -215,19 +215,189 @@
     <!-- ========================================================= -->
     <!-- PAGE 3: REFINED DATA (Standardized Refinement Engine)      -->
     <!-- ========================================================= -->
+    <!-- ========================================================= -->
+    <!-- PAGE 3: REFINED DATA (Standardized Refinement Engine)      -->
+    <!-- ========================================================= -->
     <div class="page-view" id="page-refined">
-      <div class="panel" style="margin-bottom: 1.5rem;">
+      
+      <!-- Top Refined KPI Ribbon -->
+      <section class="kpi-section" style="margin-bottom: 1.5rem;">
+        <div class="kpi-grid">
+          <div class="kpi-card tone-info">
+            <div class="kpi-label">
+              <span>Refined Tables</span>
+              <span class="badge-tag badge-info">Standardized</span>
+            </div>
+            <div class="kpi-value" id="kpi-refine-tables">44</div>
+            <div class="kpi-subtext">41 sheets + history + members + sub-exits</div>
+          </div>
+
+          <div class="kpi-card tone-purple">
+            <div class="kpi-label">
+              <span>Unique PF Members</span>
+              <span class="badge-tag badge-purple">Golden Profile</span>
+            </div>
+            <div class="kpi-value" id="kpi-refine-members">697</div>
+            <div class="kpi-subtext">Deduplicated across 2022-2026</div>
+          </div>
+
+          <div class="kpi-card tone-info">
+            <div class="kpi-label">
+              <span>Verified UANs</span>
+              <span class="badge-tag badge-info">EPFO Match</span>
+            </div>
+            <div class="kpi-value" id="kpi-refine-uan">559</div>
+            <div class="kpi-subtext">12-digit statutory UANs</div>
+          </div>
+
+          <div class="kpi-card tone-danger">
+            <div class="kpi-label">
+              <span>Confirmed Exits</span>
+              <span class="badge-tag badge-danger">Relieved</span>
+            </div>
+            <div class="kpi-value" id="kpi-refine-exits">555</div>
+            <div class="kpi-subtext">From 5 exit registers + 23 sub-tables</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Subtab Navigation -->
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
+        <button class="preset-chip active" id="subtab-btn-members" onclick="switchRefineSubtab('members')">👥 Unique Member Profiles (697)</button>
+        <button class="preset-chip" id="subtab-btn-embedded-exits" onclick="switchRefineSubtab('embedded-exits')">🚪 Embedded Monthly Exits (111)</button>
+        <button class="preset-chip" id="subtab-btn-explorer" onclick="switchRefineSubtab('explorer')">📄 Refined Sheet Explorer (41 Sheets)</button>
+        <button class="preset-chip" id="subtab-btn-mapping" onclick="switchRefineSubtab('mapping')">📋 Sheet Mapping Registry (41)</button>
+        <button class="preset-chip" id="subtab-btn-schema" onclick="switchRefineSubtab('schema')">📐 Target Schema Specs</button>
+      </div>
+
+      <!-- View 1: Unique Member Directory -->
+      <div class="panel" id="panel-refine-members">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">PF Unique Member Directory (<code>refine_pf_unique_members</code>)</h2>
+            <p class="panel-subtitle">Deduplicated golden employee profiles compiled from all 2,564 longitudinal PF rows.</p>
+          </div>
+          <div class="controls-bar">
+            <input type="text" id="input-member-search" class="search-input" placeholder="Search name, PAN, UAN..." oninput="onMemberSearchChange()">
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 550px;">
+          <table class="data-table" id="table-unique-members">
+            <thead>
+              <tr>
+                <th>Employee Name</th>
+                <th>Status</th>
+                <th>UAN</th>
+                <th>PAN</th>
+                <th>Aadhaar</th>
+                <th>Earliest DOJ</th>
+                <th>Exit Date</th>
+                <th>Bank / IFSC</th>
+                <th>Address</th>
+              </tr>
+            </thead>
+            <tbody id="unique-members-body">
+              <tr><td colspan="9" style="text-align:center; padding: 2rem;">Loading member profiles...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span id="member-pagination-info">Showing 0 of 0</span>
+          <div>
+            <button id="btn-member-prev" class="page-btn" onclick="onMemberPagePrev()">Previous</button>
+            <button id="btn-member-next" class="page-btn" onclick="onMemberPageNext()">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 1b: Embedded Monthly Exits Master Grid -->
+      <div class="panel" id="panel-refine-embedded-exits" style="display: none;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Combined Master: Embedded Monthly Exits (<code>refine_pf_embedded_exits</code>)</h2>
+            <p class="panel-subtitle">Extracted from secondary exit sub-tables located at the bottom of 23 monthly PF sheets.</p>
+          </div>
+          <div class="controls-bar">
+            <input type="text" id="input-embedded-search" class="search-input" placeholder="Search name, UAN, sheet..." oninput="onEmbeddedSearchChange()">
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 550px;">
+          <table class="data-table" id="table-embedded-exits">
+            <thead>
+              <tr>
+                <th>Employee Name</th>
+                <th>UAN</th>
+                <th>Joining Date (DOJ)</th>
+                <th>Relieving Date (Exit Date)</th>
+                <th>Source Sheet</th>
+                <th>Excel Row #</th>
+                <th>Notes / Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="embedded-exits-body">
+              <tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading embedded exit records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span id="embedded-pagination-info">Showing 0 of 0</span>
+          <div>
+            <button id="btn-embedded-prev" class="page-btn" onclick="onEmbeddedPagePrev()">Previous</button>
+            <button id="btn-embedded-next" class="page-btn" onclick="onEmbeddedPageNext()">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 2: Refined Sheet Explorer (Table Picker + Paginated Data Grid) -->
+      <div class="panel" id="panel-refine-explorer" style="display: none;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title" id="refine-explorer-title">Refined Sheet Data Grid</h2>
+            <p class="panel-subtitle" id="refine-explorer-subtitle">Browse clean standardized rows for any of the 40 monthly or exit registers.</p>
+          </div>
+          <div class="controls-bar" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <select id="select-refine-sheet-picker" class="search-input" style="min-width: 250px; padding: 0.5rem 0.75rem; cursor: pointer;">
+              <!-- Populated dynamically -->
+            </select>
+            <input type="text" id="input-refine-sheet-search" class="search-input" placeholder="Search refined records..." oninput="onRefineSheetSearchChange()">
+          </div>
+        </div>
+
+        <div class="table-responsive" style="max-height: 550px;">
+          <table class="data-table" id="table-refine-sheet-data">
+            <thead id="refine-sheet-headers"></thead>
+            <tbody id="refine-sheet-body">
+              <tr><td style="text-align:center; padding: 2rem;">Loading sheet records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span id="refine-sheet-pagination-info">Showing 0 of 0</span>
+          <div>
+            <button id="btn-refine-sheet-prev" class="page-btn" onclick="onRefineSheetPagePrev()">Previous</button>
+            <button id="btn-refine-sheet-next" class="page-btn" onclick="onRefineSheetPageNext()">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 3: Sheet Mapping Registry -->
+      <div class="panel" id="panel-refine-mapping" style="display: none;">
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Sheet Refinement & Canonical Mapping Registry</h2>
-            <p class="panel-subtitle">Tracks raw-to-refined standardization progress for all 40 PF sheets.</p>
+            <p class="panel-subtitle">All 40 PF sheets standardized with 1-to-1 canonical tables and verified row counts.</p>
           </div>
           <div class="controls-bar">
             <input type="text" id="input-refine-search" class="search-input" placeholder="Filter sheet name...">
           </div>
         </div>
 
-        <div class="table-responsive" style="max-height: 400px;">
+        <div class="table-responsive" style="max-height: 480px;">
           <table class="data-table" id="table-refine-mapping">
             <thead>
               <tr>
@@ -247,7 +417,8 @@
         </div>
       </div>
 
-      <div class="panel">
+      <!-- View 3: Canonical Schema Specs -->
+      <div class="panel" id="panel-refine-schema" style="display: none;">
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Canonical Target Schema Specification</h2>
@@ -266,18 +437,22 @@
             </thead>
             <tbody>
               <tr><td><code>emp_name</code></td><td>TEXT (Title Case)</td><td>Mandatory</td><td><code>Name</code>, <code>employee_name</code>, <code>name_of_the_employee</code></td></tr>
+              <tr><td><code>norm_name</code></td><td>TEXT (Uppercase Normalized)</td><td>Matching Key</td><td>Trimmed & stripped alphanumeric uppercase</td></tr>
               <tr><td><code>uan</code></td><td>TEXT (12 digits)</td><td>EPFO Compliance</td><td><code>uan_no</code>, <code>uan</code></td></tr>
               <tr><td><code>pan</code></td><td>TEXT (10 alphanumeric)</td><td>Income Tax / TDS</td><td><code>Pan Card</code>, <code>pan_card</code>, <code>pan</code></td></tr>
               <tr><td><code>aadhaar</code></td><td>TEXT (12 digits)</td><td>EPFO KYC</td><td><code>Aadhar Number</code>, <code>aadhar_number</code></td></tr>
-              <tr><td><code>doj</code></td><td>DATE (YYYY-MM-DD)</td><td>Tenure / Gratuity</td><td><code>date_of_joining</code>, <code>joining_date</code>, <code>DATE OF JOINING (PF)</code></td></tr>
+              <tr><td><code>doj</code></td><td>DATE (YYYY-MM-DD)</td><td>Tenure / Gratuity</td><td><code>date_of_joining</code>, <code>joining_date</code>, <code>from_date</code></td></tr>
               <tr><td><code>exit_date</code></td><td>DATE (YYYY-MM-DD)</td><td>Relieving / F&F</td><td><code>exit_date</code>, <code>relieving_date</code>, <code>final_exits_dates</code></td></tr>
               <tr><td><code>permanent_address</code></td><td>TEXT</td><td>Statutory Register</td><td><code>Permanent Address</code>, <code>permanent_address</code></td></tr>
-              <tr><td><code>bank_account</code></td><td>TEXT</td><td>Salary Disbursement</td><td><code>Bank Account Number</code>, <code>bank_account_number</code></td></tr>
+              <tr><td><code>bank_account</code></td><td>TEXT</td><td>Salary Disbursement</td><td><code>Bank Account Number</code>, <code>bank_account</code></td></tr>
               <tr><td><code>bank_ifsc</code></td><td>TEXT (11 chars)</td><td>NEFT / RTGS</td><td><code>IFSC Code</code>, <code>ifsc_code</code></td></tr>
+              <tr><td><code>gross_salary</code></td><td>REAL</td><td>Payroll Gross</td><td><code>actual_gross</code>, <code>fixed_monthly_gross</code>, <code>salary</code></td></tr>
+              <tr><td><code>net_salary</code></td><td>REAL</td><td>Net Take Home</td><td><code>net_take_home</code>, <code>take_home</code></td></tr>
             </tbody>
           </table>
         </div>
       </div>
+
     </div>
 
 

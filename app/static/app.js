@@ -17,6 +17,17 @@ const state = {
   // Refined Data State
   refineMappings: [],
   refineSearch: '',
+  memberSearch: '',
+  memberPage: 0,
+  memberLimit: 50,
+  embeddedSearch: '',
+  embeddedPage: 0,
+  embeddedLimit: 50,
+  refineSheetCurrentTable: 'refine_pf_all_history',
+  refineSheetPage: 0,
+  refineSheetLimit: 50,
+  refineSheetSearch: '',
+  refineSubtab: 'members',
   
   // Audit & Cleanup State
   activeSubTab: 'subtab-gaps',
@@ -66,6 +77,8 @@ function setupEventListeners() {
     } else if (state.activePage === 'page-rawdata') {
       loadRawTableData();
     } else if (state.activePage === 'page-refined') {
+      loadRefineSummary();
+      loadUniqueMembers();
       loadRefineMappings();
     } else if (state.activePage === 'page-audit') {
       loadKpis();
@@ -180,6 +193,15 @@ function setupEventListeners() {
     });
   }
 
+  const refinePicker = document.getElementById('select-refine-sheet-picker');
+  if (refinePicker) {
+    refinePicker.addEventListener('change', (e) => {
+      state.refineSheetCurrentTable = e.target.value;
+      state.refineSheetPage = 0;
+      loadRefineSheetData();
+    });
+  }
+
   // --- Audit & Cleanup Page Listeners ---
   document.querySelectorAll('.kpi-card[data-gap]').forEach(card => {
     card.addEventListener('click', () => {
@@ -255,6 +277,8 @@ function switchMainPage(pageId) {
     populateRawPicker();
     loadRawTableData();
   } else if (pageId === 'page-refined') {
+    loadRefineSummary();
+    loadUniqueMembers();
     loadRefineMappings();
   } else if (pageId === 'page-audit') {
     loadKpis();
@@ -320,13 +344,13 @@ function renderHierarchicalTree() {
     let cat = 'OTHER';
     if (t.name.startsWith('raw_master_')) cat = 'MASTER';
     else if (t.type === 'view') cat = 'VIEWS';
-    else if (t.name.includes('exit')) cat = 'EXIT';
-    else if (t.name.startsWith('raw_pf_')) cat = 'PF';
+    else if (t.name.startsWith('refine_pf_')) cat = 'REFINED';
+    else if (t.name.startsWith('raw_pf_')) cat = 'PF_RAW';
     
     let matchCat = true;
     if (selectedCat === 'MASTER') matchCat = (cat === 'MASTER');
-    else if (selectedCat === 'PF') matchCat = (cat === 'PF' || cat === 'EXIT');
-    else if (selectedCat === 'EXIT') matchCat = (cat === 'EXIT');
+    else if (selectedCat === 'PF_RAW' || selectedCat === 'PF') matchCat = (cat === 'PF_RAW');
+    else if (selectedCat === 'REFINED') matchCat = (cat === 'REFINED');
     else if (selectedCat === 'VIEWS') matchCat = (cat === 'VIEWS');
 
     return matchSearch && matchCat;
@@ -346,6 +370,15 @@ function renderHierarchicalTree() {
     if (t.name.startsWith('raw_master_')) {
       sublabel = 'Master Workbook';
       badgeTone = 'badge-info';
+    } else if (t.name === 'refine_pf_unique_members') {
+      sublabel = 'Golden PF Profile';
+      badgeTone = 'badge-purple';
+    } else if (t.name === 'refine_pf_all_history') {
+      sublabel = 'Unified PF History';
+      badgeTone = 'badge-purple';
+    } else if (t.name.startsWith('refine_pf_')) {
+      sublabel = 'Standardized PF';
+      badgeTone = 'badge-purple';
     } else if (t.type === 'view') {
       sublabel = 'Dynamic View';
       badgeTone = 'badge-warning';
@@ -535,8 +568,364 @@ async function loadRawTableData() {
 
 
 // =========================================================
-// 3. REFINED DATA MAPPING CONTROLLER
+// 3. REFINED DATA CONTROLLER (Golden Members & Registry)
 // =========================================================
+
+async function loadRefineSummary() {
+  try {
+    const res = await fetch('/api/refined/summary');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.error) return;
+
+    const elTables = document.getElementById('kpi-refine-tables');
+    const elMembers = document.getElementById('kpi-refine-members');
+    const elUan = document.getElementById('kpi-refine-uan');
+    const elExits = document.getElementById('kpi-refine-exits');
+
+    if (elTables) elTables.textContent = data.total_refined_tables || 42;
+    if (elMembers) elMembers.textContent = data.unique_members ? data.unique_members.total_members : 521;
+    if (elUan) elUan.textContent = data.unique_members ? data.unique_members.with_uan : 381;
+    if (elExits) elExits.textContent = data.unique_members ? data.unique_members.exited_members : 274;
+  } catch (err) {
+    console.error('Error loading refine summary:', err);
+  }
+}
+
+window.switchRefineSubtab = function(subtabKey) {
+  state.refineSubtab = subtabKey;
+  
+  // Update button classes
+  const btnMembers = document.getElementById('subtab-btn-members');
+  const btnEmbedded = document.getElementById('subtab-btn-embedded-exits');
+  const btnExplorer = document.getElementById('subtab-btn-explorer');
+  const btnMapping = document.getElementById('subtab-btn-mapping');
+  const btnSchema = document.getElementById('subtab-btn-schema');
+
+  if (btnMembers) btnMembers.classList.toggle('active', subtabKey === 'members');
+  if (btnEmbedded) btnEmbedded.classList.toggle('active', subtabKey === 'embedded-exits');
+  if (btnExplorer) btnExplorer.classList.toggle('active', subtabKey === 'explorer');
+  if (btnMapping) btnMapping.classList.toggle('active', subtabKey === 'mapping');
+  if (btnSchema) btnSchema.classList.toggle('active', subtabKey === 'schema');
+
+  // Toggle panels
+  const pMembers = document.getElementById('panel-refine-members');
+  const pEmbedded = document.getElementById('panel-refine-embedded-exits');
+  const pExplorer = document.getElementById('panel-refine-explorer');
+  const pMapping = document.getElementById('panel-refine-mapping');
+  const pSchema = document.getElementById('panel-refine-schema');
+
+  if (pMembers) pMembers.style.display = subtabKey === 'members' ? 'block' : 'none';
+  if (pEmbedded) pEmbedded.style.display = subtabKey === 'embedded-exits' ? 'block' : 'none';
+  if (pExplorer) pExplorer.style.display = subtabKey === 'explorer' ? 'block' : 'none';
+  if (pMapping) pMapping.style.display = subtabKey === 'mapping' ? 'block' : 'none';
+  if (pSchema) pSchema.style.display = subtabKey === 'schema' ? 'block' : 'none';
+
+  if (subtabKey === 'members') loadUniqueMembers();
+  else if (subtabKey === 'embedded-exits') loadEmbeddedExits();
+  else if (subtabKey === 'explorer') {
+    populateRefinePicker();
+    loadRefineSheetData();
+  }
+  else if (subtabKey === 'mapping') loadRefineMappings();
+};
+
+async function loadUniqueMembers() {
+  const tbody = document.getElementById('unique-members-body');
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2rem;">Loading member profiles...</td></tr>`;
+
+  try {
+    const offset = state.memberPage * state.memberLimit;
+    const searchParam = encodeURIComponent(state.memberSearch || '');
+    const url = `/api/table/refine_pf_unique_members/data?search=${searchParam}&limit=${state.memberLimit}&offset=${offset}`;
+    
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Failed to load member profiles');
+    const data = await res.json();
+
+    if (!data.rows || data.rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2rem; color: var(--text-muted);">No members found matching criteria.</td></tr>`;
+      document.getElementById('member-pagination-info').textContent = 'Showing 0 of 0';
+      document.getElementById('btn-member-prev').disabled = true;
+      document.getElementById('btn-member-next').disabled = true;
+      return;
+    }
+
+    tbody.innerHTML = data.rows.map(m => {
+      const isExited = m.employment_status === 'EXITED';
+      const statusBadge = isExited 
+        ? `<span class="badge-tag badge-danger">EXITED</span>` 
+        : `<span class="badge-tag badge-info">ACTIVE IN PF</span>`;
+
+      const uanTag = m.uan ? `<code>${escapeHtml(m.uan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
+      const panTag = m.pan ? `<code>${escapeHtml(m.pan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
+      const aadhaarTag = m.aadhaar ? `<code>${escapeHtml(m.aadhaar)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
+      const bankInfo = m.bank_account ? `${m.bank_account} (${m.bank_ifsc || 'NO IFSC'})` : `<span style="color:var(--text-muted);">-</span>`;
+      const addr = m.address ? escapeHtml(m.address) : `<span style="color:var(--text-muted);">-</span>`;
+
+      return `
+        <tr>
+          <td><strong>${escapeHtml(m.emp_name || m.norm_name || 'UNKNOWN')}</strong></td>
+          <td>${statusBadge}</td>
+          <td>${uanTag}</td>
+          <td>${panTag}</td>
+          <td>${aadhaarTag}</td>
+          <td>${m.earliest_pf_doj || '-'}</td>
+          <td><span style="color: ${m.confirmed_exit_date ? 'var(--accent-rose)' : 'inherit'}; font-weight: ${m.confirmed_exit_date ? '600' : 'normal'};">${m.confirmed_exit_date || '-'}</span></td>
+          <td><small>${bankInfo}</small></td>
+          <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(m.address || '')}">
+            <small>${addr}</small>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    const start = data.total === 0 ? 0 : offset + 1;
+    const end = Math.min(offset + data.rows.length, data.total);
+    document.getElementById('member-pagination-info').textContent = `Showing ${start}–${end} of ${data.total} member profiles`;
+    document.getElementById('btn-member-prev').disabled = state.memberPage === 0;
+    document.getElementById('btn-member-next').disabled = end >= data.total;
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 2rem; color: var(--accent-rose);">${err.message}</td></tr>`;
+  }
+}
+
+let memberSearchTimeout;
+window.onMemberSearchChange = function() {
+  clearTimeout(memberSearchTimeout);
+  memberSearchTimeout = setTimeout(() => {
+    state.memberSearch = document.getElementById('input-member-search').value.trim();
+    state.memberPage = 0;
+    loadUniqueMembers();
+  }, 250);
+};
+
+window.onMemberPagePrev = function() {
+  if (state.memberPage > 0) {
+    state.memberPage--;
+    loadUniqueMembers();
+  }
+};
+
+window.onMemberPageNext = function() {
+  state.memberPage++;
+  loadUniqueMembers();
+};
+
+// Embedded Monthly Exits Functions
+async function loadEmbeddedExits() {
+  const tbody = document.getElementById('embedded-exits-body');
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading embedded exit records...</td></tr>`;
+
+  try {
+    const offset = state.embeddedPage * state.embeddedLimit;
+    const searchParam = encodeURIComponent(state.embeddedSearch || '');
+    const url = `/api/refined/embedded-exits?search=${searchParam}&limit=${state.embeddedLimit}&offset=${offset}`;
+
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Failed to load embedded exit records');
+    const data = await res.json();
+
+    if (!data.rows || data.rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 2rem; color: var(--text-muted);">No embedded exit records found matching criteria.</td></tr>`;
+      document.getElementById('embedded-pagination-info').textContent = 'Showing 0 of 0';
+      document.getElementById('btn-embedded-prev').disabled = true;
+      document.getElementById('btn-embedded-next').disabled = true;
+      return;
+    }
+
+    tbody.innerHTML = data.rows.map(r => {
+      const uanTag = r.uan ? `<code>${escapeHtml(r.uan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
+      const dojVal = r.doj ? escapeHtml(r.doj) : `<span style="color:var(--text-muted);">-</span>`;
+      const exitTag = r.exit_date 
+        ? `<span class="badge-tag badge-danger" style="font-size:0.8rem;">${escapeHtml(r.exit_date)}</span>` 
+        : `<span style="color:var(--text-muted);">-</span>`;
+      const sheetTag = `<span class="badge-tag badge-info">${escapeHtml(r.source_sheet_name)}</span>`;
+      const notesTag = r.notes ? `<span class="badge-tag badge-warning">${escapeHtml(r.notes)}</span>` : `<span style="color:var(--text-muted);">-</span>`;
+
+      return `
+        <tr>
+          <td><strong>${escapeHtml(r.emp_name)}</strong></td>
+          <td>${uanTag}</td>
+          <td>${dojVal}</td>
+          <td>${exitTag}</td>
+          <td>${sheetTag}</td>
+          <td><code style="font-size:0.75rem;">Row ${r.raw_excel_row_num}</code></td>
+          <td>${notesTag}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const start = data.total === 0 ? 0 : offset + 1;
+    const end = Math.min(offset + data.rows.length, data.total);
+    document.getElementById('embedded-pagination-info').textContent = `Showing ${start}–${end} of ${data.total} embedded exits`;
+    document.getElementById('btn-embedded-prev').disabled = state.embeddedPage === 0;
+    document.getElementById('btn-embedded-next').disabled = end >= data.total;
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 2rem; color: var(--accent-rose);">${err.message}</td></tr>`;
+  }
+}
+
+let embeddedSearchTimeout;
+window.onEmbeddedSearchChange = function() {
+  clearTimeout(embeddedSearchTimeout);
+  embeddedSearchTimeout = setTimeout(() => {
+    state.embeddedSearch = document.getElementById('input-embedded-search').value.trim();
+    state.embeddedPage = 0;
+    loadEmbeddedExits();
+  }, 250);
+};
+
+window.onEmbeddedPagePrev = function() {
+  if (state.embeddedPage > 0) {
+    state.embeddedPage--;
+    loadEmbeddedExits();
+  }
+};
+
+window.onEmbeddedPageNext = function() {
+  state.embeddedPage++;
+  loadEmbeddedExits();
+};
+
+// Refined Sheet Explorer Functions
+function populateRefinePicker() {
+  const picker = document.getElementById('select-refine-sheet-picker');
+  if (!picker || picker.children.length > 0) return;
+
+  const refinedTables = (state.schemaTables || []).filter(t => t.name.startsWith('refine_pf_'));
+
+  const groupConsolidated = document.createElement('optgroup');
+  groupConsolidated.label = 'Consolidated Profiles';
+
+  const groupMonthly = document.createElement('optgroup');
+  groupMonthly.label = 'Monthly PF Sheets';
+
+  const groupExit = document.createElement('optgroup');
+  groupExit.label = 'Exit Registers';
+
+  const groupBulk = document.createElement('optgroup');
+  groupBulk.label = 'Bulk Registers';
+
+  for (const t of refinedTables) {
+    const opt = document.createElement('option');
+    opt.value = t.name;
+    opt.textContent = `${t.name} (${t.row_count} rows)`;
+    
+    if (t.name === 'refine_pf_all_history' || t.name === 'refine_pf_unique_members') {
+      groupConsolidated.appendChild(opt);
+    } else if (t.name.includes('exit')) {
+      groupExit.appendChild(opt);
+    } else if (t.name.includes('bulk')) {
+      groupBulk.appendChild(opt);
+    } else {
+      groupMonthly.appendChild(opt);
+    }
+  }
+
+  picker.appendChild(groupConsolidated);
+  picker.appendChild(groupMonthly);
+  picker.appendChild(groupExit);
+  picker.appendChild(groupBulk);
+
+  picker.value = state.refineSheetCurrentTable;
+}
+
+window.viewRefinedSheet = function(tableName) {
+  state.refineSheetCurrentTable = tableName;
+  state.refineSheetPage = 0;
+  state.refineSheetSearch = '';
+  switchRefineSubtab('explorer');
+};
+
+async function loadRefineSheetData() {
+  const picker = document.getElementById('select-refine-sheet-picker');
+  if (picker) picker.value = state.refineSheetCurrentTable;
+
+  const title = document.getElementById('refine-explorer-title');
+  if (title) title.innerHTML = `Refined Sheet: <code>${state.refineSheetCurrentTable}</code>`;
+
+  const thead = document.getElementById('refine-sheet-headers');
+  const tbody = document.getElementById('refine-sheet-body');
+  if (tbody) tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem;">Loading ${state.refineSheetCurrentTable} records...</td></tr>`;
+
+  try {
+    const offset = state.refineSheetPage * state.refineSheetLimit;
+    const searchParam = encodeURIComponent(state.refineSheetSearch || '');
+    const url = `/api/table/${state.refineSheetCurrentTable}/data?search=${searchParam}&limit=${state.refineSheetLimit}&offset=${offset}`;
+    
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Failed to load refined sheet data');
+    const data = await res.json();
+
+    if (!data.columns || data.columns.length === 0) {
+      if (thead) thead.innerHTML = '';
+      if (tbody) tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem;">No columns found for ${state.refineSheetCurrentTable}.</td></tr>`;
+      return;
+    }
+
+    if (thead) {
+      thead.innerHTML = `<tr>${data.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
+    }
+
+    if (!data.rows || data.rows.length === 0) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="${data.columns.length}" style="text-align:center; padding: 2rem; color: var(--text-muted);">No rows found matching criteria.</td></tr>`;
+      document.getElementById('refine-sheet-pagination-info').textContent = 'Showing 0 of 0';
+      document.getElementById('btn-refine-sheet-prev').disabled = true;
+      document.getElementById('btn-refine-sheet-next').disabled = true;
+      return;
+    }
+
+    if (tbody) {
+      tbody.innerHTML = data.rows.map(r => `
+        <tr>
+          ${data.columns.map(c => {
+            const val = r[c];
+            if (val === null || val === undefined) return `<td style="color:var(--text-muted);">-</td>`;
+            if (c === 'pan' || c === 'uan' || c === 'aadhaar') return `<td><code>${escapeHtml(String(val))}</code></td>`;
+            if (c === 'employment_status') {
+              const tone = val === 'EXITED' ? 'badge-danger' : 'badge-success';
+              return `<td><span class="badge-tag ${tone}">${escapeHtml(String(val))}</span></td>`;
+            }
+            return `<td>${escapeHtml(String(val))}</td>`;
+          }).join('')}
+        </tr>
+      `).join('');
+    }
+
+    const start = data.total === 0 ? 0 : offset + 1;
+    const end = Math.min(offset + data.rows.length, data.total);
+    document.getElementById('refine-sheet-pagination-info').textContent = `Showing ${start}–${end} of ${data.total} rows`;
+    document.getElementById('btn-refine-sheet-prev').disabled = state.refineSheetPage === 0;
+    document.getElementById('btn-refine-sheet-next').disabled = end >= data.total;
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem; color: var(--accent-rose);">${err.message}</td></tr>`;
+  }
+}
+
+let refineSheetSearchTimeout;
+window.onRefineSheetSearchChange = function() {
+  clearTimeout(refineSheetSearchTimeout);
+  refineSheetSearchTimeout = setTimeout(() => {
+    state.refineSheetSearch = document.getElementById('input-refine-sheet-search').value.trim();
+    state.refineSheetPage = 0;
+    loadRefineSheetData();
+  }, 250);
+};
+
+window.onRefineSheetPagePrev = function() {
+  if (state.refineSheetPage > 0) {
+    state.refineSheetPage--;
+    loadRefineSheetData();
+  }
+};
+
+window.onRefineSheetPageNext = function() {
+  state.refineSheetPage++;
+  loadRefineSheetData();
+};
 
 async function loadRefineMappings() {
   const tbody = document.getElementById('refine-mapping-body');
@@ -547,7 +936,7 @@ async function loadRefineMappings() {
     state.refineMappings = data.mappings;
     renderRefineMappings();
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--accent-rose);">${err.message}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color: var(--accent-rose);">${err.message}</td></tr>`;
   }
 }
 
@@ -569,10 +958,14 @@ function renderRefineMappings() {
     <tr>
       <td><strong>${escapeHtml(m.raw_sheet_name)}</strong></td>
       <td><code>${m.raw_table_name}</code></td>
-      <td><span style="color: #a78bfa; font-weight: 600;">${m.refined_table_name}</span></td>
+      <td>
+        <button class="btn-action" style="padding: 0.2rem 0.6rem; font-size: 0.72rem; background: rgba(167, 139, 250, 0.15); color: #c084fc; border: 1px solid rgba(167, 139, 250, 0.3); border-radius: 4px; cursor: pointer;" onclick="viewRefinedSheet('${m.refined_table_name}')" title="Click to browse refined sheet rows">
+          👁️ ${m.refined_table_name}
+        </button>
+      </td>
       <td><span class="badge-tag ${m.sheet_category === 'MONTHLY_PF' ? 'badge-info' : 'badge-danger'}">${m.sheet_category}</span></td>
       <td><strong>${m.row_count}</strong></td>
-      <td><span class="badge-tag badge-warning">${m.status}</span></td>
+      <td><span class="badge-tag ${m.status === 'REFINED' ? 'badge-success' : 'badge-warning'}">${m.status}</span></td>
       <td><small style="color: var(--text-secondary);">${escapeHtml(m.notes || 'Canonical Standardization')}</small></td>
     </tr>
   `).join('');

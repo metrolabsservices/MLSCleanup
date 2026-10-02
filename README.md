@@ -26,9 +26,9 @@ The application features a clean, 4-tier navigation layout:
 
 | Page | Purpose & Key Features |
 | :--- | :--- |
-| **1. 🗄️ DB Schema** | **Pure schema dictionary & interactive SQL console.** Browse all 52 tables & views, view column definitions (`PRAGMA table_info`), copy DDL code, and run custom queries via the embedded SQL console. |
-| **2. 📄 Raw Data** | **Verbatim spreadsheet data explorer.** Inspect `raw_master_employees`, `raw_master_interns`, and all 40 `raw_pf_*` monthly/exit tables with multi-field search and pagination. |
-| **3. 🧹 Refined Data** | **Standardization registry & canonical schemas.** Displays sheet-by-sheet mapping status (`pf_sheet_mapping`) and target canonical column definitions. |
+| **1. 🗄️ DB Schema** | **Pure schema dictionary & interactive SQL console.** Browse all 98 tables & views, view column definitions (`PRAGMA table_info`), copy DDL code, and run custom queries via the embedded SQL console. |
+| **2. 📄 Raw Data** | **Verbatim spreadsheet data explorer.** Inspect `raw_master_employees`, `raw_master_interns`, and all 41 `raw_pf_*` monthly/exit tables with multi-field search and pagination. |
+| **3. 🧹 Refined Data** | **Interactive refined data center & canonical specs.** Browse 697 deduplicated **Unique Member Profiles**, explore 111 embedded monthly exits (`refine_pf_embedded_exits`), explore all 41 standardized registers with sheet-by-sheet dropdown picker, and monitor mapping registry (100% refined). |
 | **4. 📊 Audit & Cleanup** | **Dynamic KPI ribbon & resolution tools.** Real-time counters for statutory gaps (Missing PAN, Address, Bank, UAN), interactive Gaps Checklist with CSV export, and Duplicate Clusters viewer. |
 
 ---
@@ -38,7 +38,8 @@ The application features a clean, 4-tier navigation layout:
 All metrics are computed dynamically via SQLite views (`database/mls_employees.db`):
 
 - **Master Rows Ingested**: 836 rows (722 valid employee records after filtering blank rows/stubs).
-- **PF Rows Ingested**: 2,601 records across 40 sheets (35 monthly rosters + 4 exit registers).
+- **PF Rows Ingested**: 2,797 records across 41 sheets (35 monthly rosters + 5 exit registers).
+- **Unique PF Member Profiles**: 697 deduplicated golden profiles (559 verified UANs, 555 confirmed exits).
 - **Estimated Unique Individuals**: ~389 to 418 distinct employees.
 - **Duplicate Multi-Row Clusters**: **129 individuals** appear across 2 to 4 separate rows in the master sheet.
 - **Critical Statutory Gaps to Resolve**:
@@ -67,7 +68,7 @@ MLSCleanup/
 │       └── Metrolabs PF 2022-2026.xlsx
 │
 ├── database/                   # SQLite Engine
-│   ├── mls_employees.db        # Core database (1.8 MB, 52 tables & views)
+│   ├── mls_employees.db        # Core database (2.9 MB, 98 tables & views)
 │   └── schema.sql              # Master DDL scripts
 │
 ├── docs/                       # Technical Documentation
@@ -82,7 +83,7 @@ MLSCleanup/
     ├── rename_to_raw_master.py           # Standardized naming migration
     ├── detailed_audit.py                 # Deep forensic analysis
     ├── generate_gap_report.py            # Excel gap report generator
-    └── refine_pf_tables.py               # Stage 2 PF standardization (in progress)
+    └── refine_pf_tables.py               # Stage 2 PF standardization & unique profile engine
 ```
 
 ---
