@@ -10,6 +10,7 @@ refine_pf_unique_members profile table.
 import sqlite3
 import re
 import json
+from collections import defaultdict
 import pandas as pd
 from datetime import datetime
 
@@ -295,139 +296,129 @@ def main():
     conn.commit()
     print(f"  [OK] refine_pf_all_history created with {len(df_all_history)} records & indexes.")
 
-    # 3. Build refine_pf_unique_members
-    print("\nBuilding deduplicated 'refine_pf_unique_members'...")
+    # 3. Build refine_pf_unique_members via Transitive Identity Resolution (Union-Find)
+    print("\nBuilding deduplicated 'refine_pf_unique_members' via Transitive Identity Clustering...")
     
-    # We group by primary canonical identity:
-    # Build unique individual clusters from all_history_records
-    members = {}
+    # We use Disjoint Set Union (Union-Find) across all PF records:
+    # 1. Any records sharing a valid 12-digit UAN are the SAME individual.
+    # 2. Any records sharing a valid 10-char PAN are the SAME individual.
+    # 3. Any records sharing a valid 12-digit Aadhaar are the SAME individual.
+    # 4. Records with NO statutory IDs that uniquely match an established name are unified.
+    N = len(all_history_records)
+    parent = list(range(N))
 
-    for r in all_history_records:
-        norm = r['norm_name']
-        pan = r['pan']
-        uan = r['uan']
-        aadhaar = r['aadhaar']
+    def find(i):
+        path = []
+        while parent[i] != i:
+            path.append(i)
+            i = parent[i]
+        for node in path:
+            parent[node] = i
+        return i
 
-        # Determine key
-        if pan:
-            key = f"PAN:{pan}"
-        elif uan:
-            key = f"UAN:{uan}"
-        elif aadhaar:
-            key = f"AADHAAR:{aadhaar}"
-        elif norm:
-            key = f"NAME:{norm}"
-        else:
-            continue
+    def union(i, j):
+        root_i = find(i)
+        root_j = find(j)
+        if root_i != root_j:
+            parent[root_i] = root_j
 
-        if key not in members:
-            members[key] = {
-                'cluster_key': key,
-                'emp_name': r['emp_name'],
-                'norm_name': norm,
-                'emp_id': r['emp_id'],
-                'uan': uan,
-                'pan': pan,
-                'aadhaar': aadhaar,
-                'esi_numbers': set(),
-                'all_dojs': set(),
-                'all_exit_dates': set(),
-                'periods': [],
-                'sheet_categories': set(),
-                'perm_addresses': set(),
-                'temp_addresses': set(),
-                'all_addresses': set(),
-                'bank_accounts': set(),
-                'bank_ifscs': set(),
-                'bank_names': set(),
-                'father_names': set(),
-                'dobs': set(),
-                'genders': set(),
-                'marital_statuses': set(),
-                'blood_groups': set(),
-                'mobiles': set(),
-                'salaries': [],
-                'total_appearances': 0
-            }
+    # Link by 12-digit UAN
+    uan_to_idxs = defaultdict(list)
+    for idx, r in enumerate(all_history_records):
+        uan = r.get('uan')
+        if uan and len(str(uan).strip()) == 12:
+            uan_to_idxs[str(uan).strip()].append(idx)
+    for uan, idxs in uan_to_idxs.items():
+        for other in idxs[1:]:
+            union(idxs[0], other)
 
-        m = members[key]
-        m['total_appearances'] += 1
+    # Link by 10-char PAN
+    pan_to_idxs = defaultdict(list)
+    for idx, r in enumerate(all_history_records):
+        pan = r.get('pan')
+        if pan and len(str(pan).strip()) == 10:
+            pan_to_idxs[str(pan).strip().upper()].append(idx)
+    for pan, idxs in pan_to_idxs.items():
+        for other in idxs[1:]:
+            union(idxs[0], other)
 
-        # Fallbacks for identifiers (strictly derived from PF records)
-        if not m['emp_name'] and r['emp_name']:
-            m['emp_name'] = r['emp_name']
-        if not m['norm_name'] and norm:
-            m['norm_name'] = norm
-        if not m['emp_id'] and r['emp_id']:
-            m['emp_id'] = r['emp_id']
-        if not m['uan'] and uan:
-            m['uan'] = uan
-        if not m['pan'] and pan:
-            m['pan'] = pan
-        if not m['aadhaar'] and aadhaar:
-            m['aadhaar'] = aadhaar
-        if r['esi_number']:
-            m['esi_numbers'].add(r['esi_number'])
+    # Link by 12-digit Aadhaar
+    aadhaar_to_idxs = defaultdict(list)
+    for idx, r in enumerate(all_history_records):
+        aadhaar = r.get('aadhaar')
+        if aadhaar and len(str(aadhaar).strip()) == 12:
+            aadhaar_to_idxs[str(aadhaar).strip()].append(idx)
+    for aadhaar, idxs in aadhaar_to_idxs.items():
+        for other in idxs[1:]:
+            union(idxs[0], other)
 
-        if r['doj']:
-            m['all_dojs'].add(r['doj'])
-        if r['exit_date']:
-            m['all_exit_dates'].add(r['exit_date'])
-        if r['period_year'] and r['period_month']:
-            m['periods'].append((int(r['period_year']), int(r['period_month'])))
-        if r['sheet_category']:
-            m['sheet_categories'].add(r['sheet_category'])
-        if r['permanent_address']:
-            m['perm_addresses'].add(r['permanent_address'])
-            m['all_addresses'].add(r['permanent_address'])
-        if r['temporary_address']:
-            m['temp_addresses'].add(r['temporary_address'])
-            m['all_addresses'].add(r['temporary_address'])
-        if r['bank_account']:
-            m['bank_accounts'].add(r['bank_account'])
-        if r['bank_ifsc']:
-            m['bank_ifscs'].add(r['bank_ifsc'])
-        if r['bank_name']:
-            m['bank_names'].add(r['bank_name'])
-        if r['father_name']:
-            m['father_names'].add(r['father_name'])
-        if r['dob']:
-            m['dobs'].add(r['dob'])
-        if r['gender']:
-            m['genders'].add(r['gender'])
-        if r['marital_status']:
-            m['marital_statuses'].add(r['marital_status'])
-        if r['blood_group']:
-            m['blood_groups'].add(r['blood_group'])
-        if r['mobile']:
-            m['mobiles'].add(r['mobile'])
+    # Link by Normalized Name when there are NO conflicting valid statutory IDs
+    norm_to_idxs = defaultdict(list)
+    for idx, r in enumerate(all_history_records):
+        norm = r.get('norm_name')
+        if norm:
+            norm_to_idxs[norm].append(idx)
 
-        # Capture compensation figures with period tag
-        if r['gross_salary'] or r['basic'] or r['net_salary'] or r['pf_deduction']:
-            py = int(r['period_year']) if r['period_year'] else 0
-            pm = int(r['period_month']) if r['period_month'] else 0
-            m['salaries'].append((
-                (py, pm),
-                r['gross_salary'],
-                r['basic'],
-                r['net_salary'],
-                r['pf_deduction']
-            ))
+    for norm, idxs in norm_to_idxs.items():
+        valid_uans = set(all_history_records[i]['uan'] for i in idxs if all_history_records[i].get('uan') and len(str(all_history_records[i]['uan']).strip()) == 12)
+        valid_pans = set(all_history_records[i]['pan'] for i in idxs if all_history_records[i].get('pan') and len(str(all_history_records[i]['pan']).strip()) == 10)
+        
+        # If no conflicting UANs and no conflicting PANs, union all rows for this normalized name
+        if len(valid_uans) <= 1 and len(valid_pans) <= 1:
+            first = idxs[0]
+            for other in idxs[1:]:
+                union(first, other)
+
+    # Group all records by their final cluster root
+    final_clusters = defaultdict(list)
+    for idx, r in enumerate(all_history_records):
+        root = find(idx)
+        final_clusters[root].append(r)
 
     # Compile member records
     unique_member_rows = []
-    for key, m in members.items():
-        # Earliest DOJ
-        valid_dojs = sorted([d for d in m['all_dojs'] if d and d[:4].isdigit() and int(d[:4]) > 1990])
+    for root, records in final_clusters.items():
+        all_names = [r['emp_name'] for r in records if r.get('emp_name')]
+        all_norm_names = [r['norm_name'] for r in records if r.get('norm_name')]
+        all_emp_ids = [r['emp_id'] for r in records if r.get('emp_id')]
+        all_uans = [r['uan'] for r in records if r.get('uan') and len(str(r['uan']).strip()) == 12]
+        all_pans = [r['pan'] for r in records if r.get('pan') and len(str(r['pan']).strip()) == 10]
+        all_aadhaars = [r['aadhaar'] for r in records if r.get('aadhaar') and len(str(r['aadhaar']).strip()) == 12]
+        all_esi = [r['esi_number'] for r in records if r.get('esi_number')]
+
+        best_name = sorted(all_names, key=lambda x: len(x), reverse=True)[0] if all_names else 'UNKNOWN'
+        best_norm = all_norm_names[0] if all_norm_names else clean_name(best_name)[1]
+        best_emp_id = all_emp_ids[0] if all_emp_ids else None
+        best_uan = all_uans[0] if all_uans else None
+        best_pan = all_pans[0] if all_pans else None
+        best_aadhaar = all_aadhaars[0] if all_aadhaars else None
+        best_esi = all_esi[0] if all_esi else None
+
+        # Determine stable canonical cluster key
+        if best_uan:
+            cluster_key = f"UAN:{best_uan}"
+        elif best_pan:
+            cluster_key = f"PAN:{best_pan}"
+        elif best_aadhaar:
+            cluster_key = f"AADHAAR:{best_aadhaar}"
+        else:
+            cluster_key = f"NAME:{best_norm}"
+
+        # Collect dates
+        valid_dojs = sorted([r['doj'] for r in records if r.get('doj') and str(r['doj'])[:4].isdigit() and int(str(r['doj'])[:4]) > 1990])
         earliest_doj = valid_dojs[0] if valid_dojs else None
 
-        # Exit date
-        valid_exits = sorted([d for d in m['all_exit_dates'] if d and d[:4].isdigit() and int(d[:4]) > 1990])
+        valid_exits = sorted([r['exit_date'] for r in records if r.get('exit_date') and str(r['exit_date'])[:4].isdigit() and int(str(r['exit_date'])[:4]) > 1990])
         confirmed_exit_date = valid_exits[-1] if valid_exits else None
 
-        # Periods: first and latest
-        if m['periods']:
-            sorted_periods = sorted(m['periods'])
+        # Periods
+        periods = []
+        for r in records:
+            if r.get('period_year') and r.get('period_month'):
+                periods.append((int(r['period_year']), int(r['period_month'])))
+
+        if periods:
+            sorted_periods = sorted(periods)
             first_year, first_month = sorted_periods[0]
             first_period = f"{first_year}-{str(first_month).zfill(2)}"
             latest_year, latest_month = sorted_periods[-1]
@@ -437,36 +428,62 @@ def main():
             latest_period = None
 
         # Status
-        if confirmed_exit_date or 'EXIT_REGISTER' in m['sheet_categories']:
+        categories = set(r.get('sheet_category') for r in records if r.get('sheet_category'))
+        if confirmed_exit_date or 'EXIT_REGISTER' in categories:
             emp_status = 'EXITED'
         else:
             emp_status = 'ACTIVE_IN_PF'
 
-        # Longest permanent, temporary, and fallback address
-        sorted_perm = sorted(list(m['perm_addresses']), key=lambda x: len(x), reverse=True)
-        best_perm_address = sorted_perm[0] if sorted_perm else None
+        # Addresses
+        perm_addrs = sorted([r['permanent_address'] for r in records if r.get('permanent_address')], key=lambda x: len(x), reverse=True)
+        best_perm_address = perm_addrs[0] if perm_addrs else None
 
-        sorted_temp = sorted(list(m['temp_addresses']), key=lambda x: len(x), reverse=True)
-        best_temp_address = sorted_temp[0] if sorted_temp else None
+        temp_addrs = sorted([r['temporary_address'] for r in records if r.get('temporary_address')], key=lambda x: len(x), reverse=True)
+        best_temp_address = temp_addrs[0] if temp_addrs else None
 
-        sorted_all = sorted(list(m['all_addresses']), key=lambda x: len(x), reverse=True)
-        best_address = sorted_all[0] if sorted_all else None
+        all_addrs = perm_addrs + temp_addrs
+        best_address = all_addrs[0] if all_addrs else None
 
-        bank_acc = list(m['bank_accounts'])[0] if m['bank_accounts'] else None
-        bank_ifsc = list(m['bank_ifscs'])[0] if m['bank_ifscs'] else None
-        bank_name = list(m['bank_names'])[0] if m['bank_names'] else None
-        father_name = list(m['father_names'])[0] if m['father_names'] else None
-        dob = list(m['dobs'])[0] if m['dobs'] else None
-        gender = list(m['genders'])[0] if m['genders'] else None
-        marital_status = list(m['marital_statuses'])[0] if m['marital_statuses'] else None
-        blood_group = list(m['blood_groups'])[0] if m['blood_groups'] else None
-        mobile = list(m['mobiles'])[0] if m['mobiles'] else None
-        esi_no = list(m['esi_numbers'])[0] if m['esi_numbers'] else None
+        # Banking
+        bank_accs = [r['bank_account'] for r in records if r.get('bank_account')]
+        bank_ifscs = [r['bank_ifsc'] for r in records if r.get('bank_ifsc')]
+        bank_names = [r['bank_name'] for r in records if r.get('bank_name')]
+        bank_acc = bank_accs[0] if bank_accs else None
+        bank_ifsc = bank_ifscs[0] if bank_ifscs else None
+        bank_name = bank_names[0] if bank_names else None
 
-        # Last drawn compensation from latest available PF payroll record
+        # Demographics
+        father_names = [r['father_name'] for r in records if r.get('father_name')]
+        dobs = [r['dob'] for r in records if r.get('dob')]
+        genders = [r['gender'] for r in records if r.get('gender')]
+        marital_statuses = [r['marital_status'] for r in records if r.get('marital_status')]
+        blood_groups = [r['blood_group'] for r in records if r.get('blood_group')]
+        mobiles = [r['mobile'] for r in records if r.get('mobile')]
+
+        father_name = father_names[0] if father_names else None
+        dob = dobs[0] if dobs else None
+        gender = genders[0] if genders else None
+        marital_status = marital_statuses[0] if marital_statuses else None
+        blood_group = blood_groups[0] if blood_groups else None
+        mobile = mobiles[0] if mobiles else None
+
+        # Compensation
+        salaries = []
+        for r in records:
+            if r.get('gross_salary') or r.get('basic') or r.get('net_salary') or r.get('pf_deduction'):
+                py = int(r['period_year']) if r.get('period_year') else 0
+                pm = int(r['period_month']) if r.get('period_month') else 0
+                salaries.append((
+                    (py, pm),
+                    r.get('gross_salary'),
+                    r.get('basic'),
+                    r.get('net_salary'),
+                    r.get('pf_deduction')
+                ))
+
         last_gross, last_basic, last_net, last_pf_ded = None, None, None, None
-        if m['salaries']:
-            sorted_salaries = sorted(m['salaries'], key=lambda s: s[0], reverse=True)
+        if salaries:
+            sorted_salaries = sorted(salaries, key=lambda s: s[0], reverse=True)
             for s in sorted_salaries:
                 if s[1] is not None and last_gross is None:
                     last_gross = s[1]
@@ -480,20 +497,20 @@ def main():
                     break
 
         unique_member_rows.append({
-            'cluster_key': m['cluster_key'],
-            'emp_name': m['emp_name'],
-            'norm_name': m['norm_name'],
-            'emp_id': m['emp_id'],
-            'uan': m['uan'],
-            'pan': m['pan'],
-            'aadhaar': m['aadhaar'],
-            'esi_number': esi_no,
+            'cluster_key': cluster_key,
+            'emp_name': best_name,
+            'norm_name': best_norm,
+            'emp_id': best_emp_id,
+            'uan': best_uan,
+            'pan': best_pan,
+            'aadhaar': best_aadhaar,
+            'esi_number': best_esi,
             'earliest_pf_doj': earliest_doj,
             'confirmed_exit_date': confirmed_exit_date,
             'employment_status': emp_status,
             'first_pf_period': first_period,
             'latest_pf_period': latest_period,
-            'total_pf_appearances': m['total_appearances'],
+            'total_pf_appearances': len(records),
             'address': best_address,
             'permanent_address': best_perm_address,
             'temporary_address': best_temp_address,
