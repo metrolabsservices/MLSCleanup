@@ -255,19 +255,17 @@ def extract_embedded_exits():
     updated_members = 0
 
     for norm, uan, exit_d, sheet in exit_rows:
-        # Match by UAN first, then norm_name
+        # Match by UAN or norm_name
         if uan:
             cursor.execute("""
                 UPDATE refine_pf_unique_members
-                SET confirmed_exit_date = COALESCE(confirmed_exit_date, ?),
-                    employment_status = 'EXITED'
-                WHERE uan = ?
-            """, (exit_d, uan))
+                SET confirmed_exit_date = COALESCE(confirmed_exit_date, ?)
+                WHERE uan = ? OR norm_name = ?
+            """, (exit_d, uan, norm))
         else:
             cursor.execute("""
                 UPDATE refine_pf_unique_members
-                SET confirmed_exit_date = COALESCE(confirmed_exit_date, ?),
-                    employment_status = 'EXITED'
+                SET confirmed_exit_date = COALESCE(confirmed_exit_date, ?)
                 WHERE norm_name = ?
             """, (exit_d, norm))
         if cursor.rowcount > 0:
@@ -277,7 +275,13 @@ def extract_embedded_exits():
     print(f"  - Enriched/Updated {updated_members} matching entries in 'refine_pf_unique_members'!")
 
     # Check updated status count
-    cursor.execute("SELECT employment_status, count(1) FROM refine_pf_unique_members GROUP BY employment_status")
+    cursor.execute("""
+        SELECT 
+            CASE WHEN confirmed_exit_date IS NOT NULL THEN 'EXITED' ELSE 'ACTIVE_IN_PF' END as derived_status,
+            count(1) 
+        FROM refine_pf_unique_members 
+        GROUP BY derived_status
+    """)
     print("  - Current unique member status breakdown:", cursor.fetchall())
 
     conn.close()

@@ -11,7 +11,13 @@ cur.execute("SELECT count(*) FROM refine_pf_unique_members;")
 total = cur.fetchone()[0]
 print(f"Total Unique Members: {total}")
 
-cur.execute("SELECT employment_status, count(*) FROM refine_pf_unique_members GROUP BY employment_status;")
+cur.execute("""
+    SELECT 
+        CASE WHEN confirmed_exit_date IS NOT NULL THEN 'EXITED' ELSE 'ACTIVE_IN_PF' END as derived_status,
+        count(*) 
+    FROM refine_pf_unique_members 
+    GROUP BY derived_status;
+""")
 for r in cur.fetchall():
     print(f"  Status {r[0]}: {r[1]}")
 

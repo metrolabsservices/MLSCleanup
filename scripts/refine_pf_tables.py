@@ -75,18 +75,30 @@ def clean_date(val):
     s = clean_str(val)
     if not s:
         return None
-    # If Excel serial number or string
+    # Reject non-date text like 'Still Continuing', 'CONTINUE PAYROLL', 'working', etc.
+    s_lower = s.lower()
+    if any(k in s_lower for k in ['continu', 'working', 'active', 'present', 'running', 'payroll', 'current']):
+        return None
+    # Fix known typos like '2812-2022' -> '2022-12-28'
+    if s == '2812-2022':
+        return '2022-12-28'
+    s_cleaned = re.sub(r'(\d+)(st|nd|rd|th)', r'\1', s, flags=re.IGNORECASE)
     try:
-        dt = pd.to_datetime(s, errors='coerce', dayfirst=False)
+        dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=True)
         if pd.isna(dt):
-            dt = pd.to_datetime(s, errors='coerce', dayfirst=True)
-        if not pd.isna(dt):
+            dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=False)
+        if not pd.isna(dt) and 1950 <= dt.year <= 2035:
             return dt.strftime('%Y-%m-%d')
     except Exception:
         pass
     if len(s) >= 10 and (s[4] == '-' or s[2] == '-'):
-        return s[:10]
-    return s
+        try:
+            dt = pd.to_datetime(s[:10], errors='coerce')
+            if not pd.isna(dt) and 1950 <= dt.year <= 2035:
+                return dt.strftime('%Y-%m-%d')
+        except Exception:
+            pass
+    return None
 
 def clean_number(val):
     if val is None or pd.isna(val):
@@ -427,13 +439,6 @@ def main():
             first_period = None
             latest_period = None
 
-        # Status
-        categories = set(r.get('sheet_category') for r in records if r.get('sheet_category'))
-        if confirmed_exit_date or 'EXIT_REGISTER' in categories:
-            emp_status = 'EXITED'
-        else:
-            emp_status = 'ACTIVE_IN_PF'
-
         # Addresses
         perm_addrs = sorted([r['permanent_address'] for r in records if r.get('permanent_address')], key=lambda x: len(x), reverse=True)
         best_perm_address = perm_addrs[0] if perm_addrs else None
@@ -507,7 +512,6 @@ def main():
             'esi_number': best_esi,
             'earliest_pf_doj': earliest_doj,
             'confirmed_exit_date': confirmed_exit_date,
-            'employment_status': emp_status,
             'first_pf_period': first_period,
             'latest_pf_period': latest_period,
             'total_pf_appearances': len(records),

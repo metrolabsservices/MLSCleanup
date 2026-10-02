@@ -415,15 +415,14 @@ def get_refined_summary():
         cur.execute("SELECT COUNT(*) FROM refine_pf_all_history;")
         total_history_rows = cur.fetchone()[0]
         
-        # Check unique members stats
         cur.execute("""
             SELECT 
                 COUNT(*) as total_members,
                 COUNT(uan) as with_uan,
                 COUNT(pan) as with_pan,
                 COUNT(aadhaar) as with_aadhaar,
-                SUM(CASE WHEN employment_status = 'EXITED' THEN 1 ELSE 0 END) as exited_members,
-                SUM(CASE WHEN employment_status = 'ACTIVE_IN_PF' THEN 1 ELSE 0 END) as active_members
+                SUM(CASE WHEN confirmed_exit_date IS NOT NULL THEN 1 ELSE 0 END) as exited_members,
+                SUM(CASE WHEN confirmed_exit_date IS NULL THEN 1 ELSE 0 END) as active_members
             FROM refine_pf_unique_members;
         """)
         stats = dict(cur.fetchone())

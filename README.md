@@ -40,7 +40,7 @@ All metrics are computed dynamically via SQLite views (`database/mls_employees.d
 - **Master Rows Ingested**: 836 rows (722 valid employee records after filtering blank rows/stubs).
 - **PF Rows Ingested**: 2,797 records across 41 sheets (35 monthly rosters + 5 exit registers).
 - **Refined PF All History**: 2,743 rows across all 41 sheets (faithful Excel audit ledger).
-- **Unique PF Member Profiles**: 430 true deduplicated golden profiles (369 verified UANs, 284 confirmed exits, 0 duplicate statutory IDs).
+- **Unique PF Member Profiles**: 430 true deduplicated golden profiles (369 verified UANs, 290 confirmed exits, 140 active in PF, 0 duplicate statutory IDs).
 - **Estimated Unique Individuals**: ~389 to 418 distinct employees.
 - **Duplicate Multi-Row Clusters**: **129 individuals** appear across 2 to 4 separate rows in the master sheet.
 - **Critical Statutory Gaps to Resolve**:

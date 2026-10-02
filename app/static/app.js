@@ -698,9 +698,9 @@ async function loadUniqueMembers() {
     }
 
     tbody.innerHTML = data.rows.map(m => {
-      const isExited = m.employment_status === 'EXITED';
+      const isExited = Boolean(m.confirmed_exit_date);
       const statusBadge = isExited 
-        ? `<span class="badge-tag badge-danger">EXITED</span>` 
+        ? `<span class="badge-tag badge-danger" title="Confirmed Relieving Date: ${escapeHtml(m.confirmed_exit_date)}">${escapeHtml(m.confirmed_exit_date)} (EXITED)</span>` 
         : `<span class="badge-tag badge-info">ACTIVE IN PF</span>`;
 
       const uanTag = m.uan ? `<code>${escapeHtml(m.uan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
@@ -930,9 +930,9 @@ async function loadRefineSheetData() {
             const val = r[c];
             if (val === null || val === undefined) return `<td style="color:var(--text-muted);">-</td>`;
             if (c === 'pan' || c === 'uan' || c === 'aadhaar') return `<td><code>${escapeHtml(String(val))}</code></td>`;
-            if (c === 'employment_status') {
-              const tone = val === 'EXITED' ? 'badge-danger' : 'badge-success';
-              return `<td><span class="badge-tag ${tone}">${escapeHtml(String(val))}</span></td>`;
+            if (c === 'confirmed_exit_date') {
+              if (val) return `<td><span class="badge-tag badge-danger">${escapeHtml(String(val))} (EXITED)</span></td>`;
+              return `<td><span class="badge-tag badge-info">ACTIVE IN PF</span></td>`;
             }
             return `<td>${escapeHtml(String(val))}</td>`;
           }).join('')}
