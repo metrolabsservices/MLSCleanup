@@ -329,25 +329,31 @@ def main():
                 'uan': uan,
                 'pan': pan,
                 'aadhaar': aadhaar,
+                'esi_numbers': set(),
                 'all_dojs': set(),
                 'all_exit_dates': set(),
                 'periods': [],
                 'sheet_categories': set(),
-                'addresses': set(),
+                'perm_addresses': set(),
+                'temp_addresses': set(),
+                'all_addresses': set(),
                 'bank_accounts': set(),
                 'bank_ifscs': set(),
                 'bank_names': set(),
                 'father_names': set(),
                 'dobs': set(),
                 'genders': set(),
+                'marital_statuses': set(),
+                'blood_groups': set(),
                 'mobiles': set(),
+                'salaries': [],
                 'total_appearances': 0
             }
 
         m = members[key]
         m['total_appearances'] += 1
 
-        # Fallbacks for identifiers
+        # Fallbacks for identifiers (strictly derived from PF records)
         if not m['emp_name'] and r['emp_name']:
             m['emp_name'] = r['emp_name']
         if not m['norm_name'] and norm:
@@ -360,19 +366,23 @@ def main():
             m['pan'] = pan
         if not m['aadhaar'] and aadhaar:
             m['aadhaar'] = aadhaar
+        if r['esi_number']:
+            m['esi_numbers'].add(r['esi_number'])
 
         if r['doj']:
             m['all_dojs'].add(r['doj'])
         if r['exit_date']:
             m['all_exit_dates'].add(r['exit_date'])
         if r['period_year'] and r['period_month']:
-            m['periods'].append((r['period_year'], r['period_month']))
+            m['periods'].append((int(r['period_year']), int(r['period_month'])))
         if r['sheet_category']:
             m['sheet_categories'].add(r['sheet_category'])
         if r['permanent_address']:
-            m['addresses'].add(r['permanent_address'])
+            m['perm_addresses'].add(r['permanent_address'])
+            m['all_addresses'].add(r['permanent_address'])
         if r['temporary_address']:
-            m['addresses'].add(r['temporary_address'])
+            m['temp_addresses'].add(r['temporary_address'])
+            m['all_addresses'].add(r['temporary_address'])
         if r['bank_account']:
             m['bank_accounts'].add(r['bank_account'])
         if r['bank_ifsc']:
@@ -385,8 +395,24 @@ def main():
             m['dobs'].add(r['dob'])
         if r['gender']:
             m['genders'].add(r['gender'])
+        if r['marital_status']:
+            m['marital_statuses'].add(r['marital_status'])
+        if r['blood_group']:
+            m['blood_groups'].add(r['blood_group'])
         if r['mobile']:
             m['mobiles'].add(r['mobile'])
+
+        # Capture compensation figures with period tag
+        if r['gross_salary'] or r['basic'] or r['net_salary'] or r['pf_deduction']:
+            py = int(r['period_year']) if r['period_year'] else 0
+            pm = int(r['period_month']) if r['period_month'] else 0
+            m['salaries'].append((
+                (py, pm),
+                r['gross_salary'],
+                r['basic'],
+                r['net_salary'],
+                r['pf_deduction']
+            ))
 
     # Compile member records
     unique_member_rows = []
@@ -399,12 +425,15 @@ def main():
         valid_exits = sorted([d for d in m['all_exit_dates'] if d and d[:4].isdigit() and int(d[:4]) > 1990])
         confirmed_exit_date = valid_exits[-1] if valid_exits else None
 
-        # Latest period
+        # Periods: first and latest
         if m['periods']:
             sorted_periods = sorted(m['periods'])
+            first_year, first_month = sorted_periods[0]
+            first_period = f"{first_year}-{str(first_month).zfill(2)}"
             latest_year, latest_month = sorted_periods[-1]
             latest_period = f"{latest_year}-{str(latest_month).zfill(2)}"
         else:
+            first_period = None
             latest_period = None
 
         # Status
@@ -413,9 +442,15 @@ def main():
         else:
             emp_status = 'ACTIVE_IN_PF'
 
-        # Longest address
-        sorted_addrs = sorted(list(m['addresses']), key=lambda x: len(x), reverse=True)
-        best_address = sorted_addrs[0] if sorted_addrs else None
+        # Longest permanent, temporary, and fallback address
+        sorted_perm = sorted(list(m['perm_addresses']), key=lambda x: len(x), reverse=True)
+        best_perm_address = sorted_perm[0] if sorted_perm else None
+
+        sorted_temp = sorted(list(m['temp_addresses']), key=lambda x: len(x), reverse=True)
+        best_temp_address = sorted_temp[0] if sorted_temp else None
+
+        sorted_all = sorted(list(m['all_addresses']), key=lambda x: len(x), reverse=True)
+        best_address = sorted_all[0] if sorted_all else None
 
         bank_acc = list(m['bank_accounts'])[0] if m['bank_accounts'] else None
         bank_ifsc = list(m['bank_ifscs'])[0] if m['bank_ifscs'] else None
@@ -423,7 +458,26 @@ def main():
         father_name = list(m['father_names'])[0] if m['father_names'] else None
         dob = list(m['dobs'])[0] if m['dobs'] else None
         gender = list(m['genders'])[0] if m['genders'] else None
+        marital_status = list(m['marital_statuses'])[0] if m['marital_statuses'] else None
+        blood_group = list(m['blood_groups'])[0] if m['blood_groups'] else None
         mobile = list(m['mobiles'])[0] if m['mobiles'] else None
+        esi_no = list(m['esi_numbers'])[0] if m['esi_numbers'] else None
+
+        # Last drawn compensation from latest available PF payroll record
+        last_gross, last_basic, last_net, last_pf_ded = None, None, None, None
+        if m['salaries']:
+            sorted_salaries = sorted(m['salaries'], key=lambda s: s[0], reverse=True)
+            for s in sorted_salaries:
+                if s[1] is not None and last_gross is None:
+                    last_gross = s[1]
+                if s[2] is not None and last_basic is None:
+                    last_basic = s[2]
+                if s[3] is not None and last_net is None:
+                    last_net = s[3]
+                if s[4] is not None and last_pf_ded is None:
+                    last_pf_ded = s[4]
+                if all(v is not None for v in [last_gross, last_basic, last_net, last_pf_ded]):
+                    break
 
         unique_member_rows.append({
             'cluster_key': m['cluster_key'],
@@ -433,19 +487,29 @@ def main():
             'uan': m['uan'],
             'pan': m['pan'],
             'aadhaar': m['aadhaar'],
+            'esi_number': esi_no,
             'earliest_pf_doj': earliest_doj,
             'confirmed_exit_date': confirmed_exit_date,
             'employment_status': emp_status,
+            'first_pf_period': first_period,
             'latest_pf_period': latest_period,
             'total_pf_appearances': m['total_appearances'],
             'address': best_address,
+            'permanent_address': best_perm_address,
+            'temporary_address': best_temp_address,
             'bank_name': bank_name,
             'bank_account': bank_acc,
             'bank_ifsc': bank_ifsc,
             'father_name': father_name,
             'dob': dob,
             'gender': gender,
-            'mobile': mobile
+            'marital_status': marital_status,
+            'blood_group': blood_group,
+            'mobile': mobile,
+            'last_drawn_gross': last_gross,
+            'last_drawn_basic': last_basic,
+            'last_drawn_net': last_net,
+            'last_pf_deduction': last_pf_ded
         })
 
     df_unique = pd.DataFrame(unique_member_rows)
@@ -462,6 +526,13 @@ def main():
 
     print(f"\n[SUCCESS] refine_pf_unique_members created with {len(df_unique)} unique member profiles!")
     print("=" * 60)
+
+    # 4. Integrate embedded monthly exits directly
+    try:
+        from extract_pf_embedded_exits import extract_embedded_exits
+        extract_embedded_exits()
+    except Exception as e:
+        print(f"[WARN] Could not automatically run extract_embedded_exits: {e}")
 
 if __name__ == '__main__':
     main()
