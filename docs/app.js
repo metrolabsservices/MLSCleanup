@@ -709,8 +709,9 @@ window.onRefineMasterPageNext = function() {
 
 async function loadUniqueMaster() {
   const tbody = document.getElementById('unique-master-body');
-  if (!tbody) return;
-  tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 2rem;">Loading unique master profiles...</td></tr>`;
+  const thead = document.getElementById('unique-master-headers');
+  if (!tbody || !thead) return;
+  tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem;">Loading unique master profiles...</td></tr>`;
 
   try {
     const offset = state.uniqueMasterPage * state.uniqueMasterLimit;
@@ -721,8 +722,11 @@ async function loadUniqueMaster() {
     if (!res.ok) throw new Error('Failed to load unique master profiles');
     const data = await res.json();
 
+    const cols = data.columns || [];
+    thead.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
+
     if (!data.rows || data.rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 2rem; color: var(--text-muted);">No profiles found matching criteria.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${cols.length || 1}" style="text-align:center; padding: 2rem; color: var(--text-muted);">No profiles found matching criteria.</td></tr>`;
       document.getElementById('unique-master-pagination-info').textContent = 'Showing 0 of 0';
       document.getElementById('btn-unique-master-prev').disabled = true;
       document.getElementById('btn-unique-master-next').disabled = true;
@@ -730,29 +734,16 @@ async function loadUniqueMaster() {
     }
 
     tbody.innerHTML = data.rows.map(m => {
-      const isExited = Boolean(m.confirmed_exit_date);
-      const statusBadge = isExited
-        ? `<span class="badge-tag badge-danger">${escapeHtml(m.confirmed_exit_date)} (EXITED)</span>`
-        : `<span class="badge-tag badge-info">ACTIVE</span>`;
-      const uanTag = m.uan ? `<code>${escapeHtml(m.uan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
-      const panTag = m.pan ? `<code>${escapeHtml(m.pan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
-      const aadTag = m.aadhaar ? `<code>${escapeHtml(m.aadhaar)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
-      const bankInfo = m.bank_account ? `${m.bank_account} (${m.bank_ifsc || 'NO IFSC'})` : `<span style="color:var(--text-muted);">-</span>`;
-
-      return `
-        <tr>
-          <td><strong>${escapeHtml(m.emp_name || m.norm_name || 'UNKNOWN')}</strong></td>
-          <td>${m.emp_id ? `<code>${escapeHtml(m.emp_id)}</code>` : '-'}</td>
-          <td>${statusBadge}</td>
-          <td>${uanTag}</td>
-          <td>${panTag}</td>
-          <td>${aadTag}</td>
-          <td>${m.earliest_doj || '-'}</td>
-          <td>${m.confirmed_exit_date || '-'}</td>
-          <td><small>${bankInfo}</small></td>
-          <td><span class="badge-tag badge-purple" title="Excel rows: ${escapeHtml(m.excel_rows || '')}">${m.occurrence_count || 1}x</span></td>
-        </tr>
-      `;
+      return `<tr>${cols.map(c => {
+        const val = m[c];
+        if (val === null || val === undefined || val === '') {
+          return `<td style="color:var(--text-muted);">-</td>`;
+        }
+        if (c === 'emp_name') return `<td><strong>${escapeHtml(String(val))}</strong></td>`;
+        if (c === 'uan' || c === 'pan' || c === 'aadhaar' || c === 'emp_id') return `<td><code>${escapeHtml(String(val))}</code></td>`;
+        if (c === 'confirmed_exit_date') return `<td><span class="badge-tag badge-danger">${escapeHtml(String(val))}</span></td>`;
+        return `<td>${escapeHtml(String(val))}</td>`;
+      }).join('')}</tr>`;
     }).join('');
 
     const start = data.total === 0 ? 0 : offset + 1;
@@ -761,7 +752,7 @@ async function loadUniqueMaster() {
     document.getElementById('btn-unique-master-prev').disabled = state.uniqueMasterPage === 0;
     document.getElementById('btn-unique-master-next').disabled = end >= data.total;
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 2rem; color: var(--accent-rose);">${escapeHtml(err.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem; color: var(--accent-rose);">${escapeHtml(err.message)}</td></tr>`;
   }
 }
 
