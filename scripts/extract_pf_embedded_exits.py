@@ -57,10 +57,11 @@ def clean_date(val):
         return '2022-12-28'
     # Try parsing text dates like '24th June 2025' or 'JAN 2ND 2025'
     s_cleaned = re.sub(r'(\d+)(st|nd|rd|th)', r'\1', s, flags=re.IGNORECASE)
+    is_iso = bool(re.match(r'^\d{4}-\d{2}-\d{2}', s_cleaned))
     try:
-        dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=True)
+        dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=not is_iso)
         if pd.isna(dt):
-            dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=False)
+            dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=is_iso)
         if not pd.isna(dt):
             return dt.strftime('%Y-%m-%d')
     except Exception:

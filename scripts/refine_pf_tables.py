@@ -83,10 +83,11 @@ def clean_date(val):
     if s == '2812-2022':
         return '2022-12-28'
     s_cleaned = re.sub(r'(\d+)(st|nd|rd|th)', r'\1', s, flags=re.IGNORECASE)
+    is_iso = bool(re.match(r'^\d{4}-\d{2}-\d{2}', s_cleaned))
     try:
-        dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=True)
+        dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=not is_iso)
         if pd.isna(dt):
-            dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=False)
+            dt = pd.to_datetime(s_cleaned, errors='coerce', dayfirst=is_iso)
         if not pd.isna(dt) and 1950 <= dt.year <= 2035:
             return dt.strftime('%Y-%m-%d')
     except Exception:
@@ -148,9 +149,9 @@ def main():
         p_year = cat['period_year']
         p_month = cat['period_month']
 
-        # Fetch all raw rows
+        # Fetch all raw rows ordered by excel_row_num so embedded sub-table boundaries are respected
         try:
-            raw_data = pd.read_sql_query(f"SELECT * FROM {raw_table}", conn)
+            raw_data = pd.read_sql_query(f"SELECT * FROM {raw_table} ORDER BY excel_row_num", conn)
         except Exception as e:
             print(f"  [ERROR] Reading {raw_table}: {e}")
             continue
@@ -158,6 +159,16 @@ def main():
         refined_rows = []
         for _, row in raw_data.iterrows():
             r = row.to_dict()
+
+            # Stop before embedded exit sub-tables at the bottom of monthly PF sheets
+            if sheet_cat == 'MONTHLY_PF' and int(r.get('excel_row_num') or 0) >= 12:
+                row_str = ' '.join(
+                    str(v).strip().lower()
+                    for k, v in r.items()
+                    if k != 'excel_row_num' and v is not None and str(v).strip() != ''
+                )
+                if ('relieving' in row_str or 'exit date' in row_str) and ('name' in row_str or 'employee' in row_str):
+                    break
 
             # Name extraction
             name_raw = find_col(r, [
@@ -554,6 +565,13 @@ def main():
         extract_embedded_exits()
     except Exception as e:
         print(f"[WARN] Could not automatically run extract_embedded_exits: {e}")
+
+    # 5. Enrich missing UAN/PAN/Aadhaar from Master (multi-anchor confirmed only)
+    try:
+        from enrich_pf_from_master import enrich_pf_from_master
+        enrich_pf_from_master()
+    except Exception as e:
+        print(f"[WARN] Could not automatically run enrich_pf_from_master: {e}")
 
 if __name__ == '__main__':
     main()
