@@ -200,36 +200,28 @@
     <!-- ========================================================= -->
     <div class="page-view" id="page-refined">
       
-      <!-- Compact Top Stat Pills Bar (All Clickable Shortcuts) -->
+      <!-- Single-Level 4-Tab Bar (Stat Pills = Primary Tabs) -->
       <div class="stat-pills-bar">
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('refined-pf')" title="Open Refined PF">
-          <span class="stat-pill-label">Refined Tables:</span>
+        <div class="stat-pill" id="tab-btn-refined-pf" onclick="switchRefineTab('refined-pf')" title="Open Refined PF Tables">
+          <span class="stat-pill-label">Refined PF:</span>
           <span class="stat-pill-val" id="kpi-refine-tables">-</span>
           <span class="badge-tag badge-info">41 Sheets + Master</span>
         </div>
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('unique-pf', 'all')" title="Show all Unique PF Members">
-          <span class="stat-pill-label">Unique Members:</span>
+        <div class="stat-pill" id="tab-btn-refined-master" onclick="switchRefineTab('refined-master')" title="Open Refined Master Tables (Stage 3)">
+          <span class="stat-pill-label">Refined Master:</span>
+          <span class="stat-pill-val">-</span>
+          <span class="badge-tag badge-warning">Stage 3 Pending</span>
+        </div>
+        <div class="stat-pill active" id="tab-btn-unique-pf" onclick="switchRefineTab('unique-pf')" title="Open Unique PF Member Directory">
+          <span class="stat-pill-label">Unique PF:</span>
           <span class="stat-pill-val" id="kpi-refine-members">-</span>
-          <span class="badge-tag badge-purple">Golden Profiles</span>
+          <span class="badge-tag badge-purple" id="badge-unique-pf-meta">- UANs · - Exits</span>
         </div>
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('unique-pf', 'has_uan')" title="Filter Unique PF Members with Verified UAN">
-          <span class="stat-pill-label">Verified UANs:</span>
-          <span class="stat-pill-val" id="kpi-refine-uan">-</span>
-          <span class="badge-tag badge-info">EPFO Match</span>
+        <div class="stat-pill" id="tab-btn-unique-master" onclick="switchRefineTab('unique-master')" title="Open Unique Master Employees (Stage 3)">
+          <span class="stat-pill-label">Unique Master:</span>
+          <span class="stat-pill-val">-</span>
+          <span class="badge-tag badge-warning">Stage 3 Pending</span>
         </div>
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('unique-pf', 'exited')" title="Filter Exited Unique PF Members">
-          <span class="stat-pill-label">Confirmed Exits:</span>
-          <span class="stat-pill-val" id="kpi-refine-exits">-</span>
-          <span class="badge-tag badge-danger">5 Exits + 23 Sub-tables</span>
-        </div>
-      </div>
-
-      <!-- Single-Level 4-Tab Bar (2 Individual Sources + 2 Analysis Views) -->
-      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
-        <button class="preset-chip" id="tab-btn-refined-pf" onclick="switchRefineTab('refined-pf')">1. Refined PF (<span id="count-tab-pf">-</span>)</button>
-        <button class="preset-chip" id="tab-btn-refined-master" onclick="switchRefineTab('refined-master')">2. Refined Master</button>
-        <button class="preset-chip active" id="tab-btn-unique-pf" onclick="switchRefineTab('unique-pf')">3. Unique PF (<span id="count-tab-unique-pf">-</span>)</button>
-        <button class="preset-chip" id="tab-btn-unique-master" onclick="switchRefineTab('unique-master')">4. Unique Master</button>
       </div>
 
       <!-- TAB 1: REFINED PF (Individual Source — Defaults to Sheet Explorer) -->

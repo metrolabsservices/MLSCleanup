@@ -528,11 +528,7 @@ async function loadRefineSummary() {
 
     setTxt('kpi-refine-tables', data.total_refined_tables ?? 0);
     setTxt('kpi-refine-members', u.total_members ?? 0);
-    setTxt('kpi-refine-uan', u.with_uan ?? 0);
-    setTxt('kpi-refine-exits', u.exited_members ?? 0);
-
-    setTxt('count-tab-pf', data.total_refined_tables ?? 0);
-    setTxt('count-tab-unique-pf', u.total_members ?? 0);
+    setTxt('badge-unique-pf-meta', `${u.with_uan ?? 0} UANs · ${u.exited_members ?? 0} Exits`);
     setTxt('count-sub-embedded', data.embedded_exits_count ?? 0);
 
     setTxt('cnt-filter-all', u.total_members ?? 0);

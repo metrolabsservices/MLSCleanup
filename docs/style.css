@@ -628,11 +628,18 @@ body {
   border-radius: 9999px;
   font-size: 0.8rem;
   transition: all 0.2s ease;
+  cursor: pointer;
 }
 
 .stat-pill:hover {
   border-color: rgba(255, 255, 255, 0.2);
   background: rgba(30, 41, 59, 0.85);
+}
+
+.stat-pill.active {
+  border-color: var(--accent-blue);
+  background: rgba(56, 189, 248, 0.14);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
 }
 
 .stat-pill-label {
