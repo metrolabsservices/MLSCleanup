@@ -21,8 +21,8 @@ const state = {
   refineSheetPage: 0,
   refineSheetLimit: 50,
   refineSheetSearch: '',
-  refineGroup: 'members',
-  refineSubtab: 'members',
+  refineTab: 'unique-pf',
+  refineSubtab: 'explorer',
   memberFilter: 'all',
   
   // Audit & Cleanup State
@@ -531,8 +531,8 @@ async function loadRefineSummary() {
     setTxt('kpi-refine-uan', u.with_uan ?? 0);
     setTxt('kpi-refine-exits', u.exited_members ?? 0);
 
-    setTxt('count-group-pf', data.total_refined_tables ?? 0);
-    setTxt('count-group-members', u.total_members ?? 0);
+    setTxt('count-tab-pf', data.total_refined_tables ?? 0);
+    setTxt('count-tab-unique-pf', u.total_members ?? 0);
     setTxt('count-sub-embedded', data.embedded_exits_count ?? 0);
 
     setTxt('cnt-filter-all', u.total_members ?? 0);
@@ -552,64 +552,41 @@ async function loadRefineSummary() {
   }
 }
 
-window.switchRefineGroup = function(groupKey, filterKey) {
-  state.refineGroup = groupKey;
-  document.getElementById('group-btn-pf')?.classList.toggle('active', groupKey === 'pf');
-  document.getElementById('group-btn-master')?.classList.toggle('active', groupKey === 'master');
-  document.getElementById('group-btn-members')?.classList.toggle('active', groupKey === 'members');
+window.switchRefineTab = function(tabKey, filterKey) {
+  state.refineTab = tabKey;
+  ['refined-pf', 'refined-master', 'unique-pf', 'unique-master'].forEach(k => {
+    document.getElementById(`tab-btn-${k}`)?.classList.toggle('active', k === tabKey);
+    const panel = document.getElementById(`tab-panel-${k}`);
+    if (panel) panel.style.display = (k === tabKey) ? 'block' : 'none';
+  });
 
-  const pfSubbar = document.getElementById('refine-pf-subbar');
-  if (pfSubbar) pfSubbar.style.display = (groupKey === 'pf') ? 'flex' : 'none';
-
-  const panelMaster = document.getElementById('panel-refine-master');
-  if (panelMaster) panelMaster.style.display = (groupKey === 'master') ? 'block' : 'none';
-
-  if (groupKey === 'members') {
-    switchRefineSubtab('members');
+  if (tabKey === 'refined-pf') {
+    switchRefineSubtab(state.refineSubtab || 'explorer');
+  } else if (tabKey === 'unique-pf') {
     if (filterKey) {
       setMemberFilter(filterKey);
+    } else {
+      loadUniqueMembers();
     }
-  } else if (groupKey === 'pf') {
-    const pfKey = ['embedded-exits', 'explorer', 'mapping', 'schema'].includes(state.refineSubtab)
-      ? state.refineSubtab
-      : 'embedded-exits';
-    switchRefineSubtab(pfKey);
-  } else if (groupKey === 'master') {
-    ['members', 'embedded-exits', 'explorer', 'mapping', 'schema'].forEach(k => {
-      const p = document.getElementById(`panel-refine-${k}`);
-      if (p) p.style.display = 'none';
-    });
   }
 };
 
 window.switchRefineSubtab = function(subtabKey) {
   state.refineSubtab = subtabKey;
-  if (subtabKey !== 'members') {
-    state.refineGroup = 'pf';
-    document.getElementById('group-btn-pf')?.classList.add('active');
-    document.getElementById('group-btn-master')?.classList.remove('active');
-    document.getElementById('group-btn-members')?.classList.remove('active');
-    const pfSubbar = document.getElementById('refine-pf-subbar');
-    if (pfSubbar) pfSubbar.style.display = 'flex';
-  }
-  const panelMaster = document.getElementById('panel-refine-master');
-  if (panelMaster) panelMaster.style.display = 'none';
-
-  const keys = ['members', 'embedded-exits', 'explorer', 'mapping', 'schema'];
-  keys.forEach(k => {
-    const btn = document.getElementById(`subtab-btn-${k}`);
+  ['explorer', 'embedded-exits', 'mapping', 'schema'].forEach(k => {
+    document.getElementById(`subtab-btn-${k}`)?.classList.toggle('active', k === subtabKey);
     const panel = document.getElementById(`panel-refine-${k}`);
-    if (btn) btn.classList.toggle('active', k === subtabKey);
     if (panel) panel.style.display = (k === subtabKey) ? 'block' : 'none';
   });
 
-  if (subtabKey === 'members') loadUniqueMembers();
-  else if (subtabKey === 'embedded-exits') loadEmbeddedExits();
-  else if (subtabKey === 'explorer') {
+  if (subtabKey === 'explorer') {
     populateRefinePicker();
     loadRefineSheetData();
+  } else if (subtabKey === 'embedded-exits') {
+    loadEmbeddedExits();
+  } else if (subtabKey === 'mapping') {
+    loadRefineMappings();
   }
-  else if (subtabKey === 'mapping') loadRefineMappings();
 };
 
 window.setMemberFilter = function(filterKey) {

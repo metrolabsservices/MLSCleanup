@@ -202,253 +202,275 @@
       
       <!-- Compact Top Stat Pills Bar (All Clickable Shortcuts) -->
       <div class="stat-pills-bar">
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('pf')" title="Open Refined PF Tables">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('refined-pf')" title="Open Refined PF">
           <span class="stat-pill-label">Refined Tables:</span>
           <span class="stat-pill-val" id="kpi-refine-tables">-</span>
           <span class="badge-tag badge-info">41 Sheets + Master</span>
         </div>
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('members', 'all')" title="Show all Unique Members">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('unique-pf', 'all')" title="Show all Unique PF Members">
           <span class="stat-pill-label">Unique Members:</span>
           <span class="stat-pill-val" id="kpi-refine-members">-</span>
           <span class="badge-tag badge-purple">Golden Profiles</span>
         </div>
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('members', 'has_uan')" title="Filter Unique Members with Verified UAN">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('unique-pf', 'has_uan')" title="Filter Unique PF Members with Verified UAN">
           <span class="stat-pill-label">Verified UANs:</span>
           <span class="stat-pill-val" id="kpi-refine-uan">-</span>
           <span class="badge-tag badge-info">EPFO Match</span>
         </div>
-        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('members', 'exited')" title="Filter Exited Unique Members">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineTab('unique-pf', 'exited')" title="Filter Exited Unique PF Members">
           <span class="stat-pill-label">Confirmed Exits:</span>
           <span class="stat-pill-val" id="kpi-refine-exits">-</span>
           <span class="badge-tag badge-danger">5 Exits + 23 Sub-tables</span>
         </div>
       </div>
 
-      <!-- Primary 3-Group Navigation -->
-      <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
-        <button class="preset-chip" id="group-btn-pf" onclick="switchRefineGroup('pf')">1. Refined PF Tables (<span id="count-group-pf">-</span>)</button>
-        <button class="preset-chip" id="group-btn-master" onclick="switchRefineGroup('master')">2. Refined Master Tables</button>
-        <button class="preset-chip active" id="group-btn-members" onclick="switchRefineGroup('members')">3. Unique Members (<span id="count-group-members">-</span>)</button>
+      <!-- Single-Level 4-Tab Bar (2 Individual Sources + 2 Analysis Views) -->
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+        <button class="preset-chip" id="tab-btn-refined-pf" onclick="switchRefineTab('refined-pf')">1. Refined PF (<span id="count-tab-pf">-</span>)</button>
+        <button class="preset-chip" id="tab-btn-refined-master" onclick="switchRefineTab('refined-master')">2. Refined Master</button>
+        <button class="preset-chip active" id="tab-btn-unique-pf" onclick="switchRefineTab('unique-pf')">3. Unique PF (<span id="count-tab-unique-pf">-</span>)</button>
+        <button class="preset-chip" id="tab-btn-unique-master" onclick="switchRefineTab('unique-master')">4. Unique Master</button>
       </div>
 
-      <!-- Group 1 Sub-pills: Refined PF Tables -->
-      <div id="refine-pf-subbar" style="display: none; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; padding-left: 0.5rem; border-left: 3px solid var(--accent-blue);">
-        <button class="preset-chip active" id="subtab-btn-embedded-exits" onclick="switchRefineSubtab('embedded-exits')">🚪 Embedded Monthly Exits (<span id="count-sub-embedded">-</span>)</button>
-        <button class="preset-chip" id="subtab-btn-explorer" onclick="switchRefineSubtab('explorer')">📄 Refined Sheet Explorer (41 Sheets)</button>
-        <button class="preset-chip" id="subtab-btn-mapping" onclick="switchRefineSubtab('mapping')">📋 Sheet Mapping Registry (41)</button>
-        <button class="preset-chip" id="subtab-btn-schema" onclick="switchRefineSubtab('schema')">📐 Target Schema Specs</button>
-      </div>
-
-      <!-- View 1: Unique Member Directory -->
-      <div class="panel" id="panel-refine-members">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">PF Unique Member Directory (<code>refine_pf_unique_members</code>)</h2>
-            <p class="panel-subtitle" id="refine-members-subtitle">Deduplicated golden employee profiles compiled from longitudinal PF rows.</p>
-          </div>
-          <div class="controls-bar">
-            <input type="text" id="input-member-search" class="search-input" placeholder="Search name, PAN, UAN..." oninput="onMemberSearchChange()">
-            <button class="btn-action" onclick="exportUniqueMembersCsv()" style="padding: 0.45rem 0.9rem; font-size: 0.8rem;">Export CSV</button>
-          </div>
+      <!-- TAB 1: REFINED PF (Individual Source — Defaults to Sheet Explorer) -->
+      <div id="tab-panel-refined-pf" style="display: none;">
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+          <button class="preset-chip active" id="subtab-btn-explorer" onclick="switchRefineSubtab('explorer')">📄 Refined Sheet Explorer (41 Sheets)</button>
+          <button class="preset-chip" id="subtab-btn-embedded-exits" onclick="switchRefineSubtab('embedded-exits')">🚪 Embedded Monthly Exits (<span id="count-sub-embedded">-</span>)</button>
+          <button class="preset-chip" id="subtab-btn-mapping" onclick="switchRefineSubtab('mapping')">📋 Sheet Mapping Registry (41)</button>
+          <button class="preset-chip" id="subtab-btn-schema" onclick="switchRefineSubtab('schema')">📐 Target Schema Specs</button>
         </div>
 
-        <!-- Group 3 Filter Pills -->
-        <div style="display: flex; gap: 0.45rem; margin-bottom: 1rem; flex-wrap: wrap;">
-          <button class="preset-chip active" id="filter-pill-all" onclick="setMemberFilter('all')">All (<span id="cnt-filter-all">-</span>)</button>
-          <button class="preset-chip" id="filter-pill-active" onclick="setMemberFilter('active')">Active in PF (<span id="cnt-filter-active">-</span>)</button>
-          <button class="preset-chip" id="filter-pill-exited" onclick="setMemberFilter('exited')">Exited (<span id="cnt-filter-exited">-</span>)</button>
-          <button class="preset-chip" id="filter-pill-missing_uan" onclick="setMemberFilter('missing_uan')">Missing UAN (<span id="cnt-filter-missing_uan">-</span>)</button>
-          <button class="preset-chip" id="filter-pill-missing_pan" onclick="setMemberFilter('missing_pan')">Missing PAN (<span id="cnt-filter-missing_pan">-</span>)</button>
-          <button class="preset-chip" id="filter-pill-missing_aadhaar" onclick="setMemberFilter('missing_aadhaar')">Missing Aadhaar (<span id="cnt-filter-missing_aadhaar">-</span>)</button>
-          <button class="preset-chip" id="filter-pill-missing_all3" onclick="setMemberFilter('missing_all3')">Missing All 3 (<span id="cnt-filter-missing_all3">-</span>)</button>
-        </div>
-
-        <div class="table-responsive">
-          <table class="data-table" id="table-unique-members">
-            <thead>
-              <tr>
-                <th>Employee Name</th>
-                <th>Status</th>
-                <th>UAN</th>
-                <th>PAN</th>
-                <th>Aadhaar</th>
-                <th>Earliest DOJ</th>
-                <th>Exit Date</th>
-                <th>Bank / IFSC</th>
-                <th>Address</th>
-              </tr>
-            </thead>
-            <tbody id="unique-members-body">
-              <tr><td colspan="9" style="text-align:center; padding: 2rem;">Loading member profiles...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="pagination-bar">
-          <span id="member-pagination-info">Showing 0 of 0</span>
-          <div>
-            <button id="btn-member-prev" class="page-btn" onclick="onMemberPagePrev()">Previous</button>
-            <button id="btn-member-next" class="page-btn" onclick="onMemberPageNext()">Next</button>
+        <!-- Sub-view A: Refined Sheet Explorer (Default) -->
+        <div class="panel" id="panel-refine-explorer">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title" id="refine-explorer-title">Refined Sheet Data Grid</h2>
+              <p class="panel-subtitle" id="refine-explorer-subtitle">Browse clean standardized rows for any of the 41 monthly or exit registers.</p>
+            </div>
+            <div class="controls-bar" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+              <select id="select-refine-sheet-picker" class="search-input" style="min-width: 250px; padding: 0.5rem 0.75rem; cursor: pointer;"></select>
+              <input type="text" id="input-refine-sheet-search" class="search-input" placeholder="Search refined records..." oninput="onRefineSheetSearchChange()">
+            </div>
           </div>
-        </div>
-      </div>
 
-      <!-- View 1b: Embedded Monthly Exits Master Grid -->
-      <div class="panel" id="panel-refine-embedded-exits" style="display: none;">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">Combined Master: Embedded Monthly Exits (<code>refine_pf_embedded_exits</code>)</h2>
-            <p class="panel-subtitle">Extracted from secondary exit sub-tables located at the bottom of 23 monthly PF sheets.</p>
+          <div class="table-responsive">
+            <table class="data-table" id="table-refine-sheet-data">
+              <thead id="refine-sheet-headers"></thead>
+              <tbody id="refine-sheet-body">
+                <tr><td style="text-align:center; padding: 2rem;">Loading sheet records...</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div class="controls-bar">
-            <input type="text" id="input-embedded-search" class="search-input" placeholder="Search name, UAN, sheet..." oninput="onEmbeddedSearchChange()">
+
+          <div class="pagination-bar">
+            <span id="refine-sheet-pagination-info">Showing 0 of 0</span>
+            <div>
+              <button id="btn-refine-sheet-prev" class="page-btn" onclick="onRefineSheetPagePrev()">Previous</button>
+              <button id="btn-refine-sheet-next" class="page-btn" onclick="onRefineSheetPageNext()">Next</button>
+            </div>
           </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="data-table" id="table-embedded-exits">
-            <thead>
-              <tr>
-                <th>Employee Name</th>
-                <th>UAN</th>
-                <th>Joining Date (DOJ)</th>
-                <th>Relieving Date (Exit Date)</th>
-                <th>Source Sheet</th>
-                <th>Excel Row #</th>
-                <th>Notes / Remarks</th>
-              </tr>
-            </thead>
-            <tbody id="embedded-exits-body">
-              <tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading embedded exit records...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="pagination-bar">
-          <span id="embedded-pagination-info">Showing 0 of 0</span>
-          <div>
-            <button id="btn-embedded-prev" class="page-btn" onclick="onEmbeddedPagePrev()">Previous</button>
-            <button id="btn-embedded-next" class="page-btn" onclick="onEmbeddedPageNext()">Next</button>
+        <!-- Sub-view B: Embedded Monthly Exits -->
+        <div class="panel" id="panel-refine-embedded-exits" style="display: none;">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Combined Master: Embedded Monthly Exits (<code>refine_pf_embedded_exits</code>)</h2>
+              <p class="panel-subtitle">Extracted from secondary exit sub-tables located at the bottom of 23 monthly PF sheets.</p>
+            </div>
+            <div class="controls-bar">
+              <input type="text" id="input-embedded-search" class="search-input" placeholder="Search name, UAN, sheet..." oninput="onEmbeddedSearchChange()">
+            </div>
           </div>
-        </div>
-      </div>
 
-      <!-- View 2: Refined Sheet Explorer (Table Picker + Paginated Data Grid) -->
-      <div class="panel" id="panel-refine-explorer" style="display: none;">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title" id="refine-explorer-title">Refined Sheet Data Grid</h2>
-            <p class="panel-subtitle" id="refine-explorer-subtitle">Browse clean standardized rows for any of the 41 monthly or exit registers.</p>
+          <div class="table-responsive">
+            <table class="data-table" id="table-embedded-exits">
+              <thead>
+                <tr>
+                  <th>Employee Name</th>
+                  <th>UAN</th>
+                  <th>Joining Date (DOJ)</th>
+                  <th>Relieving Date (Exit Date)</th>
+                  <th>Source Sheet</th>
+                  <th>Excel Row #</th>
+                  <th>Notes / Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="embedded-exits-body">
+                <tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading embedded exit records...</td></tr>
+              </tbody>
+            </table>
           </div>
-          <div class="controls-bar" style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-            <select id="select-refine-sheet-picker" class="search-input" style="min-width: 250px; padding: 0.5rem 0.75rem; cursor: pointer;">
-              <!-- Populated dynamically -->
-            </select>
-            <input type="text" id="input-refine-sheet-search" class="search-input" placeholder="Search refined records..." oninput="onRefineSheetSearchChange()">
+
+          <div class="pagination-bar">
+            <span id="embedded-pagination-info">Showing 0 of 0</span>
+            <div>
+              <button id="btn-embedded-prev" class="page-btn" onclick="onEmbeddedPagePrev()">Previous</button>
+              <button id="btn-embedded-next" class="page-btn" onclick="onEmbeddedPageNext()">Next</button>
+            </div>
           </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="data-table" id="table-refine-sheet-data">
-            <thead id="refine-sheet-headers"></thead>
-            <tbody id="refine-sheet-body">
-              <tr><td style="text-align:center; padding: 2rem;">Loading sheet records...</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <!-- Sub-view C: Sheet Mapping Registry -->
+        <div class="panel" id="panel-refine-mapping" style="display: none;">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Sheet Refinement &amp; Canonical Mapping Registry</h2>
+              <p class="panel-subtitle">All 41 PF sheets standardized with 1-to-1 canonical tables and verified row counts.</p>
+            </div>
+            <div class="controls-bar">
+              <input type="text" id="input-refine-search" class="search-input" placeholder="Filter sheet name...">
+            </div>
+          </div>
 
-        <div class="pagination-bar">
-          <span id="refine-sheet-pagination-info">Showing 0 of 0</span>
-          <div>
-            <button id="btn-refine-sheet-prev" class="page-btn" onclick="onRefineSheetPagePrev()">Previous</button>
-            <button id="btn-refine-sheet-next" class="page-btn" onclick="onRefineSheetPageNext()">Next</button>
+          <div class="table-responsive">
+            <table class="data-table" id="table-refine-mapping">
+              <thead>
+                <tr>
+                  <th>Raw Source Sheet</th>
+                  <th>Raw SQLite Table</th>
+                  <th>Target Refined Table</th>
+                  <th>Category</th>
+                  <th>Rows</th>
+                  <th>Refinement Status</th>
+                  <th>Column Mapping Rules</th>
+                </tr>
+              </thead>
+              <tbody id="refine-mapping-body">
+                <tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading mapping registry...</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
 
-      <!-- View 3: Sheet Mapping Registry -->
-      <div class="panel" id="panel-refine-mapping" style="display: none;">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">Sheet Refinement & Canonical Mapping Registry</h2>
-            <p class="panel-subtitle">All 41 PF sheets standardized with 1-to-1 canonical tables and verified row counts.</p>
+        <!-- Sub-view D: Target Schema Specs -->
+        <div class="panel" id="panel-refine-schema" style="display: none;">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Canonical Target Schema Specification</h2>
+              <p class="panel-subtitle">Standardized columns that all raw sheets are normalized into.</p>
+            </div>
           </div>
-          <div class="controls-bar">
-            <input type="text" id="input-refine-search" class="search-input" placeholder="Filter sheet name...">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Canonical Field</th>
+                  <th>Standard Data Type</th>
+                  <th>Statutory Requirement</th>
+                  <th>Sources Mapped From</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>emp_name</code></td><td>TEXT (Title Case)</td><td>Mandatory</td><td><code>Name</code>, <code>employee_name</code>, <code>name_of_the_employee</code></td></tr>
+                <tr><td><code>norm_name</code></td><td>TEXT (Uppercase Normalized)</td><td>Matching Key</td><td>Trimmed &amp; stripped alphanumeric uppercase</td></tr>
+                <tr><td><code>uan</code></td><td>TEXT (12 digits)</td><td>EPFO Compliance</td><td><code>uan_no</code>, <code>uan</code></td></tr>
+                <tr><td><code>pan</code></td><td>TEXT (10 alphanumeric)</td><td>Income Tax / TDS</td><td><code>Pan Card</code>, <code>pan_card</code>, <code>pan</code></td></tr>
+                <tr><td><code>aadhaar</code></td><td>TEXT (12 digits)</td><td>EPFO KYC</td><td><code>Aadhar Number</code>, <code>aadhar_number</code></td></tr>
+                <tr><td><code>doj</code></td><td>DATE (YYYY-MM-DD)</td><td>Tenure / Gratuity</td><td><code>date_of_joining</code>, <code>joining_date</code>, <code>from_date</code></td></tr>
+                <tr><td><code>exit_date</code></td><td>DATE (YYYY-MM-DD)</td><td>Relieving / F&amp;F</td><td><code>exit_date</code>, <code>relieving_date</code>, <code>final_exits_dates</code></td></tr>
+                <tr><td><code>permanent_address</code></td><td>TEXT</td><td>Statutory Register</td><td><code>Permanent Address</code>, <code>permanent_address</code></td></tr>
+                <tr><td><code>bank_account</code></td><td>TEXT</td><td>Salary Disbursement</td><td><code>Bank Account Number</code>, <code>bank_account</code></td></tr>
+                <tr><td><code>bank_ifsc</code></td><td>TEXT (11 chars)</td><td>NEFT / RTGS</td><td><code>IFSC Code</code>, <code>ifsc_code</code></td></tr>
+                <tr><td><code>gross_salary</code></td><td>REAL</td><td>Payroll Gross</td><td><code>actual_gross</code>, <code>fixed_monthly_gross</code>, <code>salary</code></td></tr>
+                <tr><td><code>net_salary</code></td><td>REAL</td><td>Net Take Home</td><td><code>net_take_home</code>, <code>take_home</code></td></tr>
+              </tbody>
+            </table>
           </div>
-        </div>
-
-        <div class="table-responsive">
-          <table class="data-table" id="table-refine-mapping">
-            <thead>
-              <tr>
-                <th>Raw Source Sheet</th>
-                <th>Raw SQLite Table</th>
-                <th>Target Refined Table</th>
-                <th>Category</th>
-                <th>Rows</th>
-                <th>Refinement Status</th>
-                <th>Column Mapping Rules</th>
-              </tr>
-            </thead>
-            <tbody id="refine-mapping-body">
-              <tr><td colspan="7" style="text-align:center; padding: 2rem;">Loading mapping registry...</td></tr>
-            </tbody>
-          </table>
         </div>
       </div>
 
-      <!-- View 3: Canonical Schema Specs -->
-      <div class="panel" id="panel-refine-schema" style="display: none;">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">Canonical Target Schema Specification</h2>
-            <p class="panel-subtitle">Standardized columns that all raw sheets are normalized into.</p>
+      <!-- TAB 2: REFINED MASTER (Individual Source — Stage 3 Placeholder) -->
+      <div id="tab-panel-refined-master" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Refined Master Tables (Stage 3 — Pending)</h2>
+              <p class="panel-subtitle">Standardized &amp; cross-reconciled Master Tracker table (<code>refine_master_employees</code>) will appear here once Stage 3 (TODO 4) runs.</p>
+            </div>
           </div>
-        </div>
-        <div class="table-responsive">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Canonical Field</th>
-                <th>Standard Data Type</th>
-                <th>Statutory Requirement</th>
-                <th>Sources Mapped From</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td><code>emp_name</code></td><td>TEXT (Title Case)</td><td>Mandatory</td><td><code>Name</code>, <code>employee_name</code>, <code>name_of_the_employee</code></td></tr>
-              <tr><td><code>norm_name</code></td><td>TEXT (Uppercase Normalized)</td><td>Matching Key</td><td>Trimmed & stripped alphanumeric uppercase</td></tr>
-              <tr><td><code>uan</code></td><td>TEXT (12 digits)</td><td>EPFO Compliance</td><td><code>uan_no</code>, <code>uan</code></td></tr>
-              <tr><td><code>pan</code></td><td>TEXT (10 alphanumeric)</td><td>Income Tax / TDS</td><td><code>Pan Card</code>, <code>pan_card</code>, <code>pan</code></td></tr>
-              <tr><td><code>aadhaar</code></td><td>TEXT (12 digits)</td><td>EPFO KYC</td><td><code>Aadhar Number</code>, <code>aadhar_number</code></td></tr>
-              <tr><td><code>doj</code></td><td>DATE (YYYY-MM-DD)</td><td>Tenure / Gratuity</td><td><code>date_of_joining</code>, <code>joining_date</code>, <code>from_date</code></td></tr>
-              <tr><td><code>exit_date</code></td><td>DATE (YYYY-MM-DD)</td><td>Relieving / F&F</td><td><code>exit_date</code>, <code>relieving_date</code>, <code>final_exits_dates</code></td></tr>
-              <tr><td><code>permanent_address</code></td><td>TEXT</td><td>Statutory Register</td><td><code>Permanent Address</code>, <code>permanent_address</code></td></tr>
-              <tr><td><code>bank_account</code></td><td>TEXT</td><td>Salary Disbursement</td><td><code>Bank Account Number</code>, <code>bank_account</code></td></tr>
-              <tr><td><code>bank_ifsc</code></td><td>TEXT (11 chars)</td><td>NEFT / RTGS</td><td><code>IFSC Code</code>, <code>ifsc_code</code></td></tr>
-              <tr><td><code>gross_salary</code></td><td>REAL</td><td>Payroll Gross</td><td><code>actual_gross</code>, <code>fixed_monthly_gross</code>, <code>salary</code></td></tr>
-              <tr><td><code>net_salary</code></td><td>REAL</td><td>Net Take Home</td><td><code>net_take_home</code>, <code>take_home</code></td></tr>
-            </tbody>
-          </table>
+          <div style="padding: 1.5rem; border: 1px dashed rgba(148,163,184,0.3); border-radius: 10px; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">
+            <strong>Stage 3 (TODO 4) Scope:</strong>
+            <ul style="margin: 0.5rem 0 0 1.25rem;">
+              <li>Standardize <code>view_valid_employees</code> (722 Master rows) into <code>refine_master_employees</code>.</li>
+              <li>Cross-match against <code>refine_pf_unique_members</code> (417 PF golden profiles) to backfill missing UANs, PANs, addresses, and exit dates.</li>
+            </ul>
+          </div>
         </div>
       </div>
 
-      <!-- Group 2: Refined Master Tables (Stage 3 Placeholder) -->
-      <div class="panel" id="panel-refine-master" style="display: none;">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">Refined Master Tables (Stage 3 — Pending)</h2>
-            <p class="panel-subtitle">Cross-reconciled Master Tracker tables (<code>refine_master_employees</code> &amp; deduplicated golden records) will appear here once Stage 3 (TODO 4 &amp; 5) runs.</p>
+      <!-- TAB 3: UNIQUE PF (Analysis — Default Active) -->
+      <div id="tab-panel-unique-pf">
+        <div class="panel" id="panel-refine-members">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Unique PF Member Directory (<code>refine_pf_unique_members</code>)</h2>
+              <p class="panel-subtitle" id="refine-members-subtitle">Deduplicated golden employee profiles compiled from longitudinal PF rows.</p>
+            </div>
+            <div class="controls-bar">
+              <input type="text" id="input-member-search" class="search-input" placeholder="Search name, PAN, UAN..." oninput="onMemberSearchChange()">
+              <button class="btn-action" onclick="exportUniqueMembersCsv()" style="padding: 0.45rem 0.9rem; font-size: 0.8rem;">Export CSV</button>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 0.45rem; margin-bottom: 1rem; flex-wrap: wrap;">
+            <button class="preset-chip active" id="filter-pill-all" onclick="setMemberFilter('all')">All (<span id="cnt-filter-all">-</span>)</button>
+            <button class="preset-chip" id="filter-pill-active" onclick="setMemberFilter('active')">Active in PF (<span id="cnt-filter-active">-</span>)</button>
+            <button class="preset-chip" id="filter-pill-exited" onclick="setMemberFilter('exited')">Exited (<span id="cnt-filter-exited">-</span>)</button>
+            <button class="preset-chip" id="filter-pill-missing_uan" onclick="setMemberFilter('missing_uan')">Missing UAN (<span id="cnt-filter-missing_uan">-</span>)</button>
+            <button class="preset-chip" id="filter-pill-missing_pan" onclick="setMemberFilter('missing_pan')">Missing PAN (<span id="cnt-filter-missing_pan">-</span>)</button>
+            <button class="preset-chip" id="filter-pill-missing_aadhaar" onclick="setMemberFilter('missing_aadhaar')">Missing Aadhaar (<span id="cnt-filter-missing_aadhaar">-</span>)</button>
+            <button class="preset-chip" id="filter-pill-missing_all3" onclick="setMemberFilter('missing_all3')">Missing All 3 (<span id="cnt-filter-missing_all3">-</span>)</button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="data-table" id="table-unique-members">
+              <thead>
+                <tr>
+                  <th>Employee Name</th>
+                  <th>Status</th>
+                  <th>UAN</th>
+                  <th>PAN</th>
+                  <th>Aadhaar</th>
+                  <th>Earliest DOJ</th>
+                  <th>Exit Date</th>
+                  <th>Bank / IFSC</th>
+                  <th>Address</th>
+                </tr>
+              </thead>
+              <tbody id="unique-members-body">
+                <tr><td colspan="9" style="text-align:center; padding: 2rem;">Loading member profiles...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <span id="member-pagination-info">Showing 0 of 0</span>
+            <div>
+              <button id="btn-member-prev" class="page-btn" onclick="onMemberPagePrev()">Previous</button>
+              <button id="btn-member-next" class="page-btn" onclick="onMemberPageNext()">Next</button>
+            </div>
           </div>
         </div>
-        <div style="padding: 1.5rem; border: 1px dashed rgba(148,163,184,0.3); border-radius: 10px; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">
-          <strong>Stage 3 Scope:</strong>
-          <ul style="margin: 0.5rem 0 0 1.25rem;">
-            <li>Cross-match <code>view_valid_employees</code> (722 Master rows) against <code>refine_pf_unique_members</code> (417 PF golden profiles).</li>
-            <li>Merge the 129 duplicate multi-row name clusters into deduplicated Master employee records.</li>
-            <li>Export verified HR Master Excel workbook (Active, Exited, Interns).</li>
-          </ul>
+      </div>
+
+      <!-- TAB 4: UNIQUE MASTER (Analysis — Stage 3 Placeholder) -->
+      <div id="tab-panel-unique-master" style="display: none;">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Unique Master Employees (Stage 3 — Pending)</h2>
+              <p class="panel-subtitle">Deduplicated Master golden profiles (merging the 129 duplicate multi-row name clusters) will appear here once Stage 3 (TODO 5) runs.</p>
+            </div>
+          </div>
+          <div style="padding: 1.5rem; border: 1px dashed rgba(148,163,184,0.3); border-radius: 10px; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">
+            <strong>Stage 3 (TODO 5 &amp; 6) Scope:</strong>
+            <ul style="margin: 0.5rem 0 0 1.25rem;">
+              <li>Merge the 129 duplicate multi-row name clusters (262 rows) in Master Tracker into golden employee records.</li>
+              <li>Export verified HR Master Excel workbook (Active, Exited, Interns).</li>
+            </ul>
+          </div>
         </div>
       </div>
 
