@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, HTTPException, Query
@@ -208,6 +209,8 @@ def get_all_db_tables():
                 category = "Refined PF"
             elif name.startswith("refine_master_"):
                 category = "Refined Master"
+            elif name.startswith("refine_docs_") or name == "doc_file_catalog":
+                category = "Employee Docs"
             elif name in ("pf_sheet_catalog", "pf_sheet_mapping", "ingestion_sources", "staging_records", "employees_master"):
                 category = "Catalogs & Schemas"
             elif name.startswith("view_"):
@@ -344,8 +347,18 @@ def get_pf_sheet_data(
             
         cur.execute(f'SELECT COUNT(*) FROM [{table_name}]{where_sql};', params)
         total = cur.fetchone()[0]
-        
-        cur.execute(f'SELECT * FROM [{table_name}]{where_sql} LIMIT ? OFFSET ?;', params + [limit, offset])
+
+        if table_name == "refine_docs_extracted":
+            aliased_where = re.sub(r'\[([^\]]+)\]', r't.[\1]', where_sql) if where_sql else ""
+            cur.execute(f"""
+                SELECT t.*, c.output_path AS _doc_output_path, c.relative_path AS _doc_relative_path, c.copy_status AS _doc_copy_status
+                FROM [refine_docs_extracted] t
+                LEFT JOIN doc_file_catalog c ON c.id = t.file_id
+                {aliased_where}
+                LIMIT ? OFFSET ?;
+            """, params + [limit, offset])
+        else:
+            cur.execute(f'SELECT * FROM [{table_name}]{where_sql} LIMIT ? OFFSET ?;', params + [limit, offset])
         rows = [dict(r) for r in cur.fetchall()]
         
         return {
@@ -392,6 +405,32 @@ def get_any_table_data(
             }
             if filter in filter_map:
                 conditions.append(f"({filter_map[filter]})")
+        elif table_name == "doc_file_catalog" and filter:
+            cat_filter_map = {
+                "copied": "copy_status = 'COPIED'",
+                "unmapped": "copy_status = 'UNMAPPED_NO_EMPID'",
+                "unmapped_payslip": "copy_status = 'UNMAPPED_NO_EMPID' AND doc_category = 'PAYSLIP'",
+                "unmapped_letters": "copy_status = 'UNMAPPED_NO_EMPID' AND doc_category IN ('OFFER_LETTER', 'EXPERIENCE_RELIEVING')",
+                "id_image": "doc_category = 'ID_IMAGE'",
+                "excel": "doc_category = 'EXCEL_SHEET'",
+                "no_identity": "ingest_status = 'SKIPPED_NO_IDENTITY'",
+                "error_empty": "ingest_status IN ('ERROR', 'SKIPPED_EMPTY')",
+                "junk": "copy_status = 'SKIPPED_JUNK'"
+            }
+            if filter in cat_filter_map:
+                conditions.append(f"({cat_filter_map[filter]})")
+        elif table_name == "refine_docs_unique_profiles" and filter:
+            prof_filter_map = {
+                "mapped": "(output_folder IS NOT NULL AND TRIM(output_folder) != '')",
+                "raw_only": "(output_folder IS NULL OR TRIM(output_folder) = '')",
+                "missing_uan": "(uan IS NULL OR TRIM(uan) = '')",
+                "missing_pan": "(pan IS NULL OR TRIM(pan) = '')",
+                "missing_doj": "(earliest_doj IS NULL OR TRIM(earliest_doj) = '')",
+                "exited": "(confirmed_exit_date IS NOT NULL AND TRIM(confirmed_exit_date) != '')",
+                "missing_bank": "(bank_account IS NULL OR TRIM(bank_account) = '')"
+            }
+            if filter in prof_filter_map:
+                conditions.append(f"({prof_filter_map[filter]})")
 
         if search and search.strip():
             # Search across first 8 columns
@@ -404,8 +443,18 @@ def get_any_table_data(
             
         cur.execute(f'SELECT COUNT(*) FROM [{table_name}]{where_sql};', params)
         total = cur.fetchone()[0]
-        
-        cur.execute(f'SELECT * FROM [{table_name}]{where_sql} LIMIT ? OFFSET ?;', params + [limit, offset])
+
+        if table_name == "refine_docs_extracted":
+            aliased_where = re.sub(r'\[([^\]]+)\]', r't.[\1]', where_sql) if where_sql else ""
+            cur.execute(f"""
+                SELECT t.*, c.output_path AS _doc_output_path, c.relative_path AS _doc_relative_path, c.copy_status AS _doc_copy_status
+                FROM [refine_docs_extracted] t
+                LEFT JOIN doc_file_catalog c ON c.id = t.file_id
+                {aliased_where}
+                LIMIT ? OFFSET ?;
+            """, params + [limit, offset])
+        else:
+            cur.execute(f'SELECT * FROM [{table_name}]{where_sql} LIMIT ? OFFSET ?;', params + [limit, offset])
         rows = [dict(r) for r in cur.fetchall()]
         
         return {
@@ -483,6 +532,51 @@ def get_refined_summary():
         }
     except Exception as e:
         return {"error": str(e)}
+    finally:
+        conn.close()
+
+@app.get("/api/docs/summary")
+def get_docs_summary():
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        total_files = cur.execute("SELECT COUNT(*) FROM doc_file_catalog;").fetchone()[0]
+        parsed_files = cur.execute("SELECT COUNT(*) FROM refine_docs_extracted;").fetchone()[0]
+        unique_profiles = cur.execute("SELECT COUNT(*) FROM refine_docs_unique_profiles;").fetchone()[0]
+        cat_counts = dict(cur.execute("""
+            SELECT
+                COUNT(*) AS all_cnt,
+                SUM(CASE WHEN copy_status = 'COPIED' THEN 1 ELSE 0 END) AS copied,
+                SUM(CASE WHEN copy_status = 'UNMAPPED_NO_EMPID' THEN 1 ELSE 0 END) AS unmapped,
+                SUM(CASE WHEN copy_status = 'UNMAPPED_NO_EMPID' AND doc_category = 'PAYSLIP' THEN 1 ELSE 0 END) AS unmapped_payslip,
+                SUM(CASE WHEN copy_status = 'UNMAPPED_NO_EMPID' AND doc_category IN ('OFFER_LETTER', 'EXPERIENCE_RELIEVING') THEN 1 ELSE 0 END) AS unmapped_letters,
+                SUM(CASE WHEN doc_category = 'ID_IMAGE' THEN 1 ELSE 0 END) AS id_image,
+                SUM(CASE WHEN doc_category = 'EXCEL_SHEET' THEN 1 ELSE 0 END) AS excel,
+                SUM(CASE WHEN ingest_status = 'SKIPPED_NO_IDENTITY' THEN 1 ELSE 0 END) AS no_identity,
+                SUM(CASE WHEN ingest_status IN ('ERROR', 'SKIPPED_EMPTY') THEN 1 ELSE 0 END) AS error_empty,
+                SUM(CASE WHEN copy_status = 'SKIPPED_JUNK' THEN 1 ELSE 0 END) AS junk
+            FROM doc_file_catalog;
+        """).fetchone())
+        prof_counts = dict(cur.execute("""
+            SELECT
+                COUNT(*) AS all_cnt,
+                SUM(CASE WHEN output_folder IS NOT NULL AND TRIM(output_folder) != '' THEN 1 ELSE 0 END) AS mapped,
+                SUM(CASE WHEN output_folder IS NULL OR TRIM(output_folder) = '' THEN 1 ELSE 0 END) AS raw_only,
+                SUM(CASE WHEN uan IS NULL OR TRIM(uan) = '' THEN 1 ELSE 0 END) AS missing_uan,
+                SUM(CASE WHEN pan IS NULL OR TRIM(pan) = '' THEN 1 ELSE 0 END) AS missing_pan,
+                SUM(CASE WHEN earliest_doj IS NULL OR TRIM(earliest_doj) = '' THEN 1 ELSE 0 END) AS missing_doj,
+                SUM(CASE WHEN confirmed_exit_date IS NOT NULL AND TRIM(confirmed_exit_date) != '' THEN 1 ELSE 0 END) AS exited,
+                SUM(CASE WHEN bank_account IS NULL OR TRIM(bank_account) = '' THEN 1 ELSE 0 END) AS missing_bank
+            FROM refine_docs_unique_profiles;
+        """).fetchone())
+        return {
+            "total_files": total_files,
+            "parsed_files": parsed_files,
+            "unique_profiles": unique_profiles,
+            "skipped_files": total_files - parsed_files,
+            "cat_counts": cat_counts,
+            "prof_counts": prof_counts
+        }
     finally:
         conn.close()
 

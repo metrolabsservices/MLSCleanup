@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261207">
 </head>
 <body>
 
@@ -39,6 +39,20 @@
     </div>
   </div>
 
+  <!-- Employee Documents Drawer / Modal -->
+  <div id="docsModal" onclick="if(event.target===this) closeDocsModal()" style="display:none; position:fixed; inset:0; z-index:9990; background:rgba(10,13,20,0.82); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:1.5rem;">
+    <div style="background:#111726; border:1px solid rgba(255,255,255,0.12); border-radius:14px; width:100%; max-width:760px; max-height:82vh; display:flex; flex-direction:column; box-shadow:0 24px 60px rgba(0,0,0,0.6); overflow:hidden;">
+      <div style="padding:1rem 1.25rem; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; gap:1rem;">
+        <div>
+          <h3 id="docsModalTitle" style="margin:0; font-size:1.05rem; font-weight:700; color:#f9fafb;">Employee Documents</h3>
+          <p id="docsModalSubtitle" style="margin:0.2rem 0 0; font-size:0.8rem; color:#94a3b8;"></p>
+        </div>
+        <button onclick="closeDocsModal()" class="btn-refresh" style="padding:0.35rem 0.75rem;">Close</button>
+      </div>
+      <div id="docsModalBody" style="padding:1rem 1.25rem; overflow-y:auto; flex:1; min-height:0;"></div>
+    </div>
+  </div>
+
   <!-- Top App Header -->
   <header class="app-header">
     <div class="brand-section">
@@ -55,13 +69,17 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
         1. Raw Data
       </button>
+      <button class="nav-tab-btn" id="nav-btn-rawdocs" data-page="page-rawdocs">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        2. Raw Docs
+      </button>
       <button class="nav-tab-btn" id="nav-btn-refined" data-page="page-refined">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-        2. Refined Data
+        3. Refined Data
       </button>
       <button class="nav-tab-btn" id="nav-btn-audit" data-page="page-audit">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        3. Audit & Cleanup
+        4. Audit & Cleanup
       </button>
     </nav>
 
@@ -196,7 +214,87 @@
 
 
     <!-- ========================================================= -->
-    <!-- PAGE 2: REFINED DATA (Standardized Refinement Engine)      -->
+    <!-- PAGE 2: RAW DOCS (File Catalog & Extracted Documents)     -->
+    <!-- ========================================================= -->
+    <div class="page-view" id="page-rawdocs">
+      <div class="stat-pills-bar">
+        <div class="stat-pill active" id="docs-tab-doc_file_catalog" onclick="switchDocsTable('doc_file_catalog')">
+          <span class="stat-pill-label">All Files (Catalog):</span>
+          <span class="stat-pill-val" id="kpi-docs-total">-</span>
+          <span class="badge-tag badge-info">New + Old Docs</span>
+        </div>
+        <div class="stat-pill" id="docs-tab-refine_docs_extracted" onclick="switchDocsTable('refine_docs_extracted')">
+          <span class="stat-pill-label">Parsed Docs:</span>
+          <span class="stat-pill-val" id="kpi-docs-parsed">-</span>
+          <span class="badge-tag badge-success">Extracted Fields</span>
+        </div>
+        <div class="stat-pill" id="docs-tab-refine_docs_unique_profiles" onclick="switchDocsTable('refine_docs_unique_profiles')">
+          <span class="stat-pill-label">Unique Doc Profiles:</span>
+          <span class="stat-pill-val" id="kpi-docs-profiles">-</span>
+          <span class="badge-tag badge-purple">Aggregated</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title" id="rawdocs-panel-title">Employee Document Catalog (<code>doc_file_catalog</code>)</h2>
+            <p class="panel-subtitle" id="rawdocs-panel-subtitle">Complete manifest of all files across New Employee docs &amp; Old Employees docs with ingestion status.</p>
+          </div>
+          <div class="controls-bar">
+            <input type="text" id="input-rawdocs-search" class="search-input" placeholder="Search file, folder, name, ID..." oninput="onRawDocsSearchChange()">
+            <button class="btn-action" onclick="exportRawDocsCsv()" style="padding: 0.45rem 0.9rem; font-size: 0.8rem;">Export CSV</button>
+          </div>
+        </div>
+
+        <!-- Catalog Filter Pills -->
+        <div id="rawdocs-cat-filters" style="display: flex; gap: 0.45rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
+          <button class="preset-chip active" id="catfilter-pill-all" onclick="setRawDocsFilter('all')">All (<span id="cnt-cat-all">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-copied" onclick="setRawDocsFilter('copied')">Mapped / Copied (<span id="cnt-cat-copied">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-unmapped" onclick="setRawDocsFilter('unmapped')">Unmapped — Needs Emp ID (<span id="cnt-cat-unmapped">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-unmapped_payslip" onclick="setRawDocsFilter('unmapped_payslip')">Unmapped Payslips (<span id="cnt-cat-unmapped_payslip">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-unmapped_letters" onclick="setRawDocsFilter('unmapped_letters')">Unmapped Offer/Relieving (<span id="cnt-cat-unmapped_letters">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-id_image" onclick="setRawDocsFilter('id_image')">ID Images (<span id="cnt-cat-id_image">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-excel" onclick="setRawDocsFilter('excel')">Excel Sheets (<span id="cnt-cat-excel">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-no_identity" onclick="setRawDocsFilter('no_identity')">Skipped — No Identity (<span id="cnt-cat-no_identity">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-error_empty" onclick="setRawDocsFilter('error_empty')">Errors / Empty (<span id="cnt-cat-error_empty">-</span>)</button>
+          <button class="preset-chip" id="catfilter-pill-junk" onclick="setRawDocsFilter('junk')">Junk (.lnk / Temp) (<span id="cnt-cat-junk">-</span>)</button>
+        </div>
+
+        <!-- Unique Doc Profiles Filter Pills -->
+        <div id="rawdocs-prof-filters" style="display: none; gap: 0.45rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
+          <button class="preset-chip active" id="proffilter-pill-all" onclick="setRawDocsFilter('all')">All (<span id="cnt-prof-all">-</span>)</button>
+          <button class="preset-chip" id="proffilter-pill-mapped" onclick="setRawDocsFilter('mapped')">Mapped Docs (<span id="cnt-prof-mapped">-</span>)</button>
+          <button class="preset-chip" id="proffilter-pill-raw_only" onclick="setRawDocsFilter('raw_only')">Raw Docs Only (<span id="cnt-prof-raw_only">-</span>)</button>
+          <button class="preset-chip" id="proffilter-pill-missing_uan" onclick="setRawDocsFilter('missing_uan')">Missing UAN (<span id="cnt-prof-missing_uan">-</span>)</button>
+          <button class="preset-chip" id="proffilter-pill-missing_pan" onclick="setRawDocsFilter('missing_pan')">Missing PAN (<span id="cnt-prof-missing_pan">-</span>)</button>
+          <button class="preset-chip" id="proffilter-pill-missing_doj" onclick="setRawDocsFilter('missing_doj')">Missing DOJ (<span id="cnt-prof-missing_doj">-</span>)</button>
+          <button class="preset-chip" id="proffilter-pill-exited" onclick="setRawDocsFilter('exited')">Exited (<span id="cnt-prof-exited">-</span>)</button>
+          <button class="preset-chip" id="proffilter-pill-missing_bank" onclick="setRawDocsFilter('missing_bank')">Missing Bank (<span id="cnt-prof-missing_bank">-</span>)</button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table" id="table-rawdocs-data">
+            <thead id="rawdocs-headers"></thead>
+            <tbody id="rawdocs-body">
+              <tr><td style="text-align:center; padding: 2rem;">Loading document records...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination-bar">
+          <span id="rawdocs-pagination-info">Showing 0 of 0</span>
+          <div>
+            <button id="btn-rawdocs-prev" class="page-btn" onclick="onRawDocsPagePrev()">Previous</button>
+            <button id="btn-rawdocs-next" class="page-btn" onclick="onRawDocsPageNext()">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- PAGE 3: REFINED DATA (Standardized Refinement Engine)      -->
     <!-- ========================================================= -->
     <div class="page-view" id="page-refined">
       
@@ -678,7 +776,7 @@
   </main>
 
   <script src="vendor/sql-wasm.js"></script>
-  <script src="sql_adapter.js"></script>
-  <script src="app.js"></script>
+  <script src="sql_adapter.js?v=20261207g"></script>
+  <script src="app.js?v=20261207g"></script>
 </body>
 </html>

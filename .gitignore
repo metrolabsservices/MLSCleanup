@@ -34,3 +34,7 @@ wheels/
 # System
 .DS_Store
 Thumbs.db
+
+# Large employee document binaries (local-only until optimized for GitHub Pages)
+docs/raw_docs/
+docs/employee_docs/

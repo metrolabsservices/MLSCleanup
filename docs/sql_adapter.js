@@ -168,6 +168,7 @@
           else if (name.startsWith('raw_pf_')) category = 'PF Raw';
           else if (name.startsWith('refine_pf_')) category = 'Refined PF';
           else if (name.startsWith('refine_master_')) category = 'Refined Master';
+          else if (name.startsWith('refine_docs_') || name === 'doc_file_catalog') category = 'Employee Docs';
           else if (['pf_sheet_catalog', 'pf_sheet_mapping', 'ingestion_sources', 'staging_records', 'employees_master'].includes(name)) category = 'Catalogs & Schemas';
           else if (name.startsWith('view_')) category = 'Dynamic SQL Views';
 
@@ -277,6 +278,34 @@
           if (filterMap[filterKey]) {
             conditions.push(`(${filterMap[filterKey]})`);
           }
+        } else if (tableName === 'doc_file_catalog' && filterKey) {
+          const catFilterMap = {
+            copied: "copy_status = 'COPIED'",
+            unmapped: "copy_status = 'UNMAPPED_NO_EMPID'",
+            unmapped_payslip: "copy_status = 'UNMAPPED_NO_EMPID' AND doc_category = 'PAYSLIP'",
+            unmapped_letters: "copy_status = 'UNMAPPED_NO_EMPID' AND doc_category IN ('OFFER_LETTER', 'EXPERIENCE_RELIEVING')",
+            id_image: "doc_category = 'ID_IMAGE'",
+            excel: "doc_category = 'EXCEL_SHEET'",
+            no_identity: "ingest_status = 'SKIPPED_NO_IDENTITY'",
+            error_empty: "ingest_status IN ('ERROR', 'SKIPPED_EMPTY')",
+            junk: "copy_status = 'SKIPPED_JUNK'"
+          };
+          if (catFilterMap[filterKey]) {
+            conditions.push(`(${catFilterMap[filterKey]})`);
+          }
+        } else if (tableName === 'refine_docs_unique_profiles' && filterKey) {
+          const profFilterMap = {
+            mapped: "(output_folder IS NOT NULL AND TRIM(output_folder) != '')",
+            raw_only: "(output_folder IS NULL OR TRIM(output_folder) = '')",
+            missing_uan: "(uan IS NULL OR TRIM(uan) = '')",
+            missing_pan: "(pan IS NULL OR TRIM(pan) = '')",
+            missing_doj: "(earliest_doj IS NULL OR TRIM(earliest_doj) = '')",
+            exited: "(confirmed_exit_date IS NOT NULL AND TRIM(confirmed_exit_date) != '')",
+            missing_bank: "(bank_account IS NULL OR TRIM(bank_account) = '')"
+          };
+          if (profFilterMap[filterKey]) {
+            conditions.push(`(${profFilterMap[filterKey]})`);
+          }
         }
 
         if (search) {
@@ -286,7 +315,19 @@
         }
         const whereSql = conditions.length ? ' WHERE ' + conditions.join(' AND ') + ' ' : '';
         const total = queryScalar(`SELECT COUNT(*) FROM [${tableName}]${whereSql};`, params);
-        const rows = queryAll(`SELECT * FROM [${tableName}]${whereSql} LIMIT ? OFFSET ?;`, [...params, limit, offset]);
+        let rows;
+        if (tableName === 'refine_docs_extracted') {
+          const aliasedWhere = whereSql ? whereSql.replace(/\[([^\]]+)\]/g, 't.[$1]') : '';
+          rows = queryAll(`
+            SELECT t.*, c.output_path AS _doc_output_path, c.relative_path AS _doc_relative_path, c.copy_status AS _doc_copy_status
+            FROM [refine_docs_extracted] t
+            LEFT JOIN doc_file_catalog c ON c.id = t.file_id
+            ${aliasedWhere}
+            LIMIT ? OFFSET ?;
+          `, [...params, limit, offset]);
+        } else {
+          rows = queryAll(`SELECT * FROM [${tableName}]${whereSql} LIMIT ? OFFSET ?;`, [...params, limit, offset]);
+        }
         return jsonResponse({ table: tableName, type: meta.type, columns, total, limit, offset, rows });
       }
 
@@ -336,6 +377,41 @@
           master_tables_count,
           unique_master
         });
+      }
+
+      // 12b. /api/docs/summary
+      if (path === '/api/docs/summary') {
+        const total_files = queryScalar('SELECT COUNT(*) FROM doc_file_catalog;');
+        const parsed_files = queryScalar('SELECT COUNT(*) FROM refine_docs_extracted;');
+        const unique_profiles = queryScalar('SELECT COUNT(*) FROM refine_docs_unique_profiles;');
+        const skipped_files = total_files - parsed_files;
+        const cat_counts = queryOne(`
+          SELECT
+            COUNT(*) AS all_cnt,
+            SUM(CASE WHEN copy_status = 'COPIED' THEN 1 ELSE 0 END) AS copied,
+            SUM(CASE WHEN copy_status = 'UNMAPPED_NO_EMPID' THEN 1 ELSE 0 END) AS unmapped,
+            SUM(CASE WHEN copy_status = 'UNMAPPED_NO_EMPID' AND doc_category = 'PAYSLIP' THEN 1 ELSE 0 END) AS unmapped_payslip,
+            SUM(CASE WHEN copy_status = 'UNMAPPED_NO_EMPID' AND doc_category IN ('OFFER_LETTER', 'EXPERIENCE_RELIEVING') THEN 1 ELSE 0 END) AS unmapped_letters,
+            SUM(CASE WHEN doc_category = 'ID_IMAGE' THEN 1 ELSE 0 END) AS id_image,
+            SUM(CASE WHEN doc_category = 'EXCEL_SHEET' THEN 1 ELSE 0 END) AS excel,
+            SUM(CASE WHEN ingest_status = 'SKIPPED_NO_IDENTITY' THEN 1 ELSE 0 END) AS no_identity,
+            SUM(CASE WHEN ingest_status IN ('ERROR', 'SKIPPED_EMPTY') THEN 1 ELSE 0 END) AS error_empty,
+            SUM(CASE WHEN copy_status = 'SKIPPED_JUNK' THEN 1 ELSE 0 END) AS junk
+          FROM doc_file_catalog;
+        `);
+        const prof_counts = queryOne(`
+          SELECT
+            COUNT(*) AS all_cnt,
+            SUM(CASE WHEN output_folder IS NOT NULL AND TRIM(output_folder) != '' THEN 1 ELSE 0 END) AS mapped,
+            SUM(CASE WHEN output_folder IS NULL OR TRIM(output_folder) = '' THEN 1 ELSE 0 END) AS raw_only,
+            SUM(CASE WHEN uan IS NULL OR TRIM(uan) = '' THEN 1 ELSE 0 END) AS missing_uan,
+            SUM(CASE WHEN pan IS NULL OR TRIM(pan) = '' THEN 1 ELSE 0 END) AS missing_pan,
+            SUM(CASE WHEN earliest_doj IS NULL OR TRIM(earliest_doj) = '' THEN 1 ELSE 0 END) AS missing_doj,
+            SUM(CASE WHEN confirmed_exit_date IS NOT NULL AND TRIM(confirmed_exit_date) != '' THEN 1 ELSE 0 END) AS exited,
+            SUM(CASE WHEN bank_account IS NULL OR TRIM(bank_account) = '' THEN 1 ELSE 0 END) AS missing_bank
+          FROM refine_docs_unique_profiles;
+        `);
+        return jsonResponse({ total_files, parsed_files, unique_profiles, skipped_files, cat_counts, prof_counts });
       }
 
       // 13. /api/refined/embedded-exits

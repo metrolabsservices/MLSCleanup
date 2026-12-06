@@ -32,6 +32,11 @@ const state = {
   uniqueMasterLimit: 50,
   uniqueMasterSearch: '',
   uniqueMasterFilter: 'all',
+  rawDocsTable: 'doc_file_catalog',
+  rawDocsPage: 0,
+  rawDocsLimit: 50,
+  rawDocsSearch: '',
+  rawDocsFilter: 'all',
   
   // Audit & Cleanup State
   activeSubTab: 'subtab-gaps',
@@ -81,6 +86,9 @@ function setupEventListeners() {
   document.getElementById('btn-global-refresh').addEventListener('click', () => {
     if (state.activePage === 'page-dbschema') {
       loadSchemaTables();
+    } else if (state.activePage === 'page-rawdocs') {
+      loadDocsSummary();
+      loadRawDocsData();
     } else if (state.activePage === 'page-refined') {
       loadRefineSummary();
       loadUniqueMembers();
@@ -241,6 +249,9 @@ function switchMainPage(pageId) {
   // Trigger loads on first view
   if (pageId === 'page-dbschema') {
     if (state.schemaTables.length === 0) loadSchemaTables();
+  } else if (pageId === 'page-rawdocs') {
+    loadDocsSummary();
+    loadRawDocsData();
   } else if (pageId === 'page-refined') {
     loadRefineSummary();
     loadUniqueMembers();
@@ -722,28 +733,63 @@ async function loadUniqueMaster() {
     if (!res.ok) throw new Error('Failed to load unique master profiles');
     const data = await res.json();
 
-    const cols = data.columns || [];
-    thead.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
+    const rawCols = (data.columns || []).filter(c => c !== 'output_folder' && c !== 'output_files_json');
+    const deferred = ['contract_emp_id', 'employee_type'];
+    const cols = [];
+    rawCols.forEach(c => {
+      if (deferred.includes(c)) return;
+      cols.push(c);
+      if (c === 'esi_number') {
+        deferred.forEach(dc => { if (rawCols.includes(dc)) cols.push(dc); });
+      }
+    });
+
+    const headerCells = [];
+    cols.forEach(c => {
+      headerCells.push(`<th>${escapeHtml(c)}</th>`);
+      if (c === 'norm_name') {
+        headerCells.push('<th>Documents</th>');
+      }
+    });
+    thead.innerHTML = `<tr>${headerCells.join('')}</tr>`;
+
+    state._uniqueMasterRows = data.rows || [];
 
     if (!data.rows || data.rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${cols.length || 1}" style="text-align:center; padding: 2rem; color: var(--text-muted);">No profiles found matching criteria.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${headerCells.length || 1}" style="text-align:center; padding: 2rem; color: var(--text-muted);">No profiles found matching criteria.</td></tr>`;
       document.getElementById('unique-master-pagination-info').textContent = 'Showing 0 of 0';
       document.getElementById('btn-unique-master-prev').disabled = true;
       document.getElementById('btn-unique-master-next').disabled = true;
       return;
     }
 
-    tbody.innerHTML = data.rows.map(m => {
-      return `<tr>${cols.map(c => {
+    tbody.innerHTML = data.rows.map((m, rowIdx) => {
+      const cells = [];
+      cols.forEach(c => {
         const val = m[c];
         if (val === null || val === undefined || val === '') {
-          return `<td style="color:var(--text-muted);">-</td>`;
+          cells.push(`<td style="color:var(--text-muted);">-</td>`);
+        } else if (c === 'emp_name') {
+          cells.push(`<td><strong>${escapeHtml(String(val))}</strong></td>`);
+        } else if (c === 'uan' || c === 'pan' || c === 'aadhaar' || c === 'emp_id') {
+          cells.push(`<td><code>${escapeHtml(String(val))}</code></td>`);
+        } else if (c === 'confirmed_exit_date') {
+          cells.push(`<td><span class="badge-tag badge-danger">${escapeHtml(String(val))}</span></td>`);
+        } else {
+          cells.push(`<td>${escapeHtml(String(val))}</td>`);
         }
-        if (c === 'emp_name') return `<td><strong>${escapeHtml(String(val))}</strong></td>`;
-        if (c === 'uan' || c === 'pan' || c === 'aadhaar' || c === 'emp_id') return `<td><code>${escapeHtml(String(val))}</code></td>`;
-        if (c === 'confirmed_exit_date') return `<td><span class="badge-tag badge-danger">${escapeHtml(String(val))}</span></td>`;
-        return `<td>${escapeHtml(String(val))}</td>`;
-      }).join('')}</tr>`;
+
+        if (c === 'norm_name') {
+          let files = [];
+          try { files = m.output_files_json ? JSON.parse(m.output_files_json) : []; } catch (_) {}
+          if (files.length > 0) {
+            cells.push(`<td><button class="btn-action" onclick="openMasterDocsModal(${rowIdx})" style="padding:0.25rem 0.65rem; font-size:0.75rem;">📄 Docs (${files.length})</button></td>`);
+          } else {
+            cells.push(`<td style="color:var(--text-muted);">-</td>`);
+          }
+        }
+      });
+      return `<tr>${cells.join('')}</tr>`;
     }).join('');
 
     const start = data.total === 0 ? 0 : offset + 1;
@@ -805,6 +851,324 @@ window.exportUniqueMasterCsv = async function() {
   a.href = URL.createObjectURL(blob);
   a.download = `unique_master_${state.uniqueMasterFilter || 'all'}.csv`;
   a.click();
+};
+
+// =========================================================
+// RAW DOCS CONTROLLER (doc_file_catalog & extracted docs)
+// =========================================================
+
+async function loadDocsSummary() {
+  try {
+    const res = await fetch('/api/docs/summary');
+    if (!res.ok) return;
+    const data = await res.json();
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v ?? 0; };
+    setTxt('kpi-docs-total', data.total_files);
+    setTxt('kpi-docs-parsed', data.parsed_files);
+    setTxt('kpi-docs-profiles', data.unique_profiles);
+
+    const cc = data.cat_counts || {};
+    setTxt('cnt-cat-all', cc.all_cnt);
+    setTxt('cnt-cat-copied', cc.copied);
+    setTxt('cnt-cat-unmapped', cc.unmapped);
+    setTxt('cnt-cat-unmapped_payslip', cc.unmapped_payslip);
+    setTxt('cnt-cat-unmapped_letters', cc.unmapped_letters);
+    setTxt('cnt-cat-id_image', cc.id_image);
+    setTxt('cnt-cat-excel', cc.excel);
+    setTxt('cnt-cat-no_identity', cc.no_identity);
+    setTxt('cnt-cat-error_empty', cc.error_empty);
+    setTxt('cnt-cat-junk', cc.junk);
+
+    const pc = data.prof_counts || {};
+    setTxt('cnt-prof-all', pc.all_cnt);
+    setTxt('cnt-prof-mapped', pc.mapped);
+    setTxt('cnt-prof-raw_only', pc.raw_only);
+    setTxt('cnt-prof-missing_uan', pc.missing_uan);
+    setTxt('cnt-prof-missing_pan', pc.missing_pan);
+    setTxt('cnt-prof-missing_doj', pc.missing_doj);
+    setTxt('cnt-prof-exited', pc.exited);
+    setTxt('cnt-prof-missing_bank', pc.missing_bank);
+  } catch (err) {
+    console.error('Docs summary error:', err);
+  }
+}
+
+window.switchDocsTable = function(tbl) {
+  state.rawDocsTable = tbl;
+  state.rawDocsPage = 0;
+  state.rawDocsFilter = 'all';
+  ['doc_file_catalog', 'refine_docs_extracted', 'refine_docs_unique_profiles'].forEach(k => {
+    document.getElementById(`docs-tab-${k}`)?.classList.toggle('active', k === tbl);
+  });
+
+  const catBar = document.getElementById('rawdocs-cat-filters');
+  const profBar = document.getElementById('rawdocs-prof-filters');
+  if (catBar) catBar.style.display = (tbl === 'doc_file_catalog') ? 'flex' : 'none';
+  if (profBar) profBar.style.display = (tbl === 'refine_docs_unique_profiles') ? 'flex' : 'none';
+
+  document.querySelectorAll('[id^="catfilter-pill-"], [id^="proffilter-pill-"]').forEach(el => {
+    el.classList.toggle('active', el.id.endsWith('-all'));
+  });
+
+  const titles = {
+    doc_file_catalog: ['Employee Document Catalog (<code>doc_file_catalog</code>)', 'Complete manifest of all files across New Employee docs & Old Employees docs with ingestion status.'],
+    refine_docs_extracted: ['Parsed Employee Documents (<code>refine_docs_extracted</code>)', 'Extracted fields and raw_kv_json from all parsed DOCX, PDF, and XLSX files.'],
+    refine_docs_unique_profiles: ['Unique Document Profiles (<code>refine_docs_unique_profiles</code>)', 'Per-person aggregated document profiles (Emp ID -> UAN -> PAN -> Name).']
+  };
+  const [t, s] = titles[tbl] || [tbl, ''];
+  const titleEl = document.getElementById('rawdocs-panel-title');
+  const subEl = document.getElementById('rawdocs-panel-subtitle');
+  if (titleEl) titleEl.innerHTML = t;
+  if (subEl) subEl.textContent = s;
+  loadRawDocsData();
+};
+
+window.setRawDocsFilter = function(filterKey) {
+  state.rawDocsFilter = filterKey || 'all';
+  state.rawDocsPage = 0;
+  const prefix = state.rawDocsTable === 'doc_file_catalog' ? 'catfilter-pill-' : 'proffilter-pill-';
+  document.querySelectorAll(`[id^="${prefix}"]`).forEach(el => {
+    el.classList.toggle('active', el.id === `${prefix}${state.rawDocsFilter}`);
+  });
+  loadRawDocsData();
+};
+
+async function loadRawDocsData() {
+  const tbody = document.getElementById('rawdocs-body');
+  const thead = document.getElementById('rawdocs-headers');
+  if (!tbody || !thead) return;
+  tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem;">Loading document records...</td></tr>`;
+
+  try {
+    const offset = state.rawDocsPage * state.rawDocsLimit;
+    const searchParam = encodeURIComponent(state.rawDocsSearch || '');
+    const filterParam = (state.rawDocsFilter && state.rawDocsFilter !== 'all') ? `&filter=${encodeURIComponent(state.rawDocsFilter)}` : '';
+    const url = `/api/table/${state.rawDocsTable}/data?search=${searchParam}${filterParam}&limit=${state.rawDocsLimit}&offset=${offset}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Failed to load docs table');
+    const data = await res.json();
+
+    const cols = (data.columns || []).filter(c => c !== 'output_files_json');
+    const isCatalog = state.rawDocsTable === 'doc_file_catalog';
+    const isExtracted = state.rawDocsTable === 'refine_docs_extracted';
+    const isProfiles = state.rawDocsTable === 'refine_docs_unique_profiles';
+
+    const headerCells = [];
+    cols.forEach(c => {
+      headerCells.push(`<th>${escapeHtml(c)}</th>`);
+      if ((isCatalog || isExtracted) && c === 'file_name') {
+        headerCells.push('<th>Action</th>');
+      }
+      if (isProfiles && c === 'norm_name') {
+        headerCells.push('<th>Documents</th>');
+      }
+    });
+    thead.innerHTML = `<tr>${headerCells.join('')}</tr>`;
+
+    state._rawDocsRows = data.rows || [];
+
+    if (!data.rows || data.rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${headerCells.length || 1}" style="text-align:center; padding: 2rem;">No records found.</td></tr>`;
+    } else {
+      tbody.innerHTML = data.rows.map((r, rowIdx) => {
+        const cells = [];
+        cols.forEach(c => {
+          const val = r[c];
+          if (val === null || val === undefined || val === '') {
+            cells.push(`<td style="color:var(--text-muted);">-</td>`);
+          } else if (c === 'ingest_status') {
+            const cls = val === 'PARSED' ? 'badge-success' : (val === 'ERROR' ? 'badge-danger' : 'badge-warning');
+            cells.push(`<td><span class="badge-tag ${cls}">${escapeHtml(String(val))}</span></td>`);
+          } else if (c === 'copy_status') {
+            const cls = val === 'COPIED' ? 'badge-success' : (val === 'ERROR' ? 'badge-danger' : 'badge-warning');
+            cells.push(`<td><span class="badge-tag ${cls}">${escapeHtml(String(val))}</span></td>`);
+          } else if (c === 'output_path') {
+            const href = encodeURI(String(val));
+            cells.push(`<td><a href="${href}" target="_blank" rel="noopener" style="color:#38bdf8; text-decoration:underline;">${escapeHtml(String(val))}</a></td>`);
+          } else if (c === 'raw_kv_json' || c === 'raw_text_preview') {
+            const s = String(val);
+            cells.push(`<td style="max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(s)}"><small>${escapeHtml(s)}</small></td>`);
+          } else {
+            cells.push(`<td>${escapeHtml(String(val))}</td>`);
+          }
+
+          if ((isCatalog || isExtracted) && c === 'file_name') {
+            const outPath = isCatalog ? r.output_path : r._doc_output_path;
+            const relPath = isCatalog ? r.relative_path : r._doc_relative_path;
+            const copySt = isCatalog ? r.copy_status : r._doc_copy_status;
+            if (outPath) {
+              cells.push(`<td><a href="${encodeURI(String(outPath))}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none;">View</a></td>`);
+            } else if (copySt !== 'SKIPPED_JUNK' && r.source_root && relPath) {
+              const rawRel = `raw_docs/${r.source_root}/${String(relPath).replace(/\\/g, '/')}`;
+              cells.push(`<td><a href="${encodeURI(rawRel)}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none; background:rgba(148,163,184,0.18); color:#cbd5e1;">View Raw</a></td>`);
+            } else {
+              cells.push(`<td style="color:var(--text-muted);">-</td>`);
+            }
+          }
+
+          if (isProfiles && c === 'norm_name') {
+            let files = [];
+            try { files = r.output_files_json ? JSON.parse(r.output_files_json) : []; } catch (_) {}
+            if (files.length > 0) {
+              cells.push(`<td><button class="btn-action" onclick="openProfileDocsModal(${rowIdx})" style="padding:0.25rem 0.65rem; font-size:0.75rem;">📄 Docs (${files.length})</button></td>`);
+            } else if (r.file_ids) {
+              const rawCnt = String(r.file_ids).split(',').filter(s => s.trim()).length;
+              cells.push(`<td><button class="btn-action" onclick="openProfileRawDocsModal(${rowIdx})" style="padding:0.25rem 0.65rem; font-size:0.75rem; background:rgba(148,163,184,0.18); color:#cbd5e1;">📂 Raw Docs (${rawCnt})</button></td>`);
+            } else {
+              cells.push(`<td style="color:var(--text-muted);">-</td>`);
+            }
+          }
+        });
+
+        return `<tr>${cells.join('')}</tr>`;
+      }).join('');
+    }
+    const start = data.total === 0 ? 0 : offset + 1;
+    const end = Math.min(offset + (data.rows ? data.rows.length : 0), data.total);
+    document.getElementById('rawdocs-pagination-info').textContent = `Showing ${start}–${end} of ${data.total} rows`;
+    document.getElementById('btn-rawdocs-prev').disabled = state.rawDocsPage === 0;
+    document.getElementById('btn-rawdocs-next').disabled = end >= data.total;
+  } catch (err) {
+    tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem; color: var(--accent-rose);">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+let rawDocsSearchTimeout;
+window.onRawDocsSearchChange = function() {
+  clearTimeout(rawDocsSearchTimeout);
+  rawDocsSearchTimeout = setTimeout(() => {
+    state.rawDocsSearch = document.getElementById('input-rawdocs-search').value.trim();
+    state.rawDocsPage = 0;
+    loadRawDocsData();
+  }, 250);
+};
+
+window.onRawDocsPagePrev = function() {
+  if (state.rawDocsPage > 0) {
+    state.rawDocsPage--;
+    loadRawDocsData();
+  }
+};
+
+window.onRawDocsPageNext = function() {
+  state.rawDocsPage++;
+  loadRawDocsData();
+};
+
+window.exportRawDocsCsv = async function() {
+  const searchParam = encodeURIComponent(state.rawDocsSearch || '');
+  const filterParam = (state.rawDocsFilter && state.rawDocsFilter !== 'all') ? `&filter=${encodeURIComponent(state.rawDocsFilter)}` : '';
+  const url = `/api/table/${state.rawDocsTable}/data?search=${searchParam}${filterParam}&limit=5000&offset=0`;
+  const res = await fetch(url);
+  if (!res.ok) return;
+  const data = await res.json();
+  if (!data.rows || !data.rows.length) return;
+  const cols = data.columns;
+  const csv = [
+    cols.join(','),
+    ...data.rows.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))
+  ].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${state.rawDocsTable}_${state.rawDocsFilter || 'all'}.csv`;
+  a.click();
+};
+
+function renderOrganizedDocsModal(row) {
+  if (!row) return;
+  let files = [];
+  try { files = row.output_files_json ? JSON.parse(row.output_files_json) : []; } catch (_) {}
+
+  document.getElementById('docsModalTitle').textContent = `${row.emp_name || 'Employee'} (${row.emp_id || ''})`;
+  document.getElementById('docsModalSubtitle').textContent = `${files.length} organized document(s) in ${row.output_folder || ''}`;
+
+  const body = document.getElementById('docsModalBody');
+  if (!files.length) {
+    body.innerHTML = `<p style="color:#94a3b8;">No organized files found.</p>`;
+  } else {
+    body.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr><th>Category</th><th>File Name</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          ${files.map(f => `
+            <tr>
+              <td><span class="badge-tag badge-info">${escapeHtml(f.doc_category || 'OTHER')}</span></td>
+              <td>${escapeHtml(f.file_name || '')}</td>
+              <td><a href="${encodeURI(f.output_path || '')}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none;">View</a></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+  document.getElementById('docsModal').style.display = 'flex';
+}
+
+window.openProfileDocsModal = function(rowIdx) {
+  renderOrganizedDocsModal((state._rawDocsRows || [])[rowIdx]);
+};
+
+window.openMasterDocsModal = function(rowIdx) {
+  renderOrganizedDocsModal((state._uniqueMasterRows || [])[rowIdx]);
+};
+
+window.openProfileRawDocsModal = async function(rowIdx) {
+  const row = (state._rawDocsRows || [])[rowIdx];
+  if (!row || !row.file_ids) return;
+  const ids = String(row.file_ids).split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
+  if (!ids.length) return;
+
+  document.getElementById('docsModalTitle').textContent = `${row.emp_name || row.norm_name || 'Employee'} (Unmapped)`;
+  document.getElementById('docsModalSubtitle').textContent = `${ids.length} raw document(s) in docs/raw_docs/`;
+  const body = document.getElementById('docsModalBody');
+  body.innerHTML = `<p style="color:#94a3b8;">Loading raw document links...</p>`;
+  document.getElementById('docsModal').style.display = 'flex';
+
+  try {
+    const res = await fetch('/api/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sql: `SELECT id AS file_id, file_name, doc_category, source_root, relative_path FROM doc_file_catalog WHERE id IN (${ids.join(',')}) ORDER BY id;`
+      })
+    });
+    const data = await res.json();
+    const files = data.rows || [];
+    if (!files.length) {
+      body.innerHTML = `<p style="color:#94a3b8;">No raw files found in catalog.</p>`;
+      return;
+    }
+    body.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr><th>Category</th><th>File Name</th><th>Source</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          ${files.map(f => {
+            const rawRel = `raw_docs/${f.source_root}/${String(f.relative_path || '').replace(/\\/g, '/')}`;
+            return `
+              <tr>
+                <td><span class="badge-tag badge-warning">${escapeHtml(f.doc_category || 'OTHER')}</span></td>
+                <td>${escapeHtml(f.file_name || '')}</td>
+                <td><small style="color:#94a3b8;">${escapeHtml(f.source_root || '')}</small></td>
+                <td><a href="${encodeURI(rawRel)}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none; background:rgba(148,163,184,0.18); color:#cbd5e1;">View Raw</a></td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    body.innerHTML = `<p style="color:var(--accent-rose);">Error loading raw documents: ${escapeHtml(err.message)}</p>`;
+  }
+};
+
+window.closeDocsModal = function() {
+  const m = document.getElementById('docsModal');
+  if (m) m.style.display = 'none';
 };
 
 async function loadUniqueMembers() {

@@ -206,3 +206,5 @@ CREATE INDEX idx_embed_exit_uan ON refine_pf_embedded_exits(uan);
 - [ ] **TODO 4**: Execute cross-reconciliation script to match `view_valid_employees` against `refine_pf_unique_members` and backfill missing UANs, PANs, Addresses & confirmed exit dates
 - [ ] **TODO 5**: Build deduplicated Master Candidate consolidation engine (resolving the 129 duplicate name clusters)
 - [ ] **TODO 6**: Generate final Master Excel workbook with active and exited tabs for HR handover
+- [ ] **TODO 7 (Docs Optimization for GitHub Pages)**: Update `scripts/organize_employee_docs.py` to skip `.docx` when a matching `.pdf` exists and deduplicate identical files by SHA-256 hash (pointing duplicate `doc_file_catalog` rows to the single file) so `docs/employee_docs/` stays under GitHub Pages' 1 GB limit
+- [ ] **TODO 8 (Docs -> Master Enrichment)**: Build `scripts/enrich_master_from_docs.py` to backfill `refine_master_unique_employees` from `refine_docs_unique_profiles` (`emp_id`, `uan`, `pan`, `doj`, `confirmed_exit_date`, `bank_account`, `bank_ifsc`)

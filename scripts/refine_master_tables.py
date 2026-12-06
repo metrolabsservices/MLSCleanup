@@ -387,6 +387,18 @@ def main():
     except Exception as e:
         print(f"[WARN] Could not automatically run enrich_master_from_pf: {e}")
 
+    try:
+        from enrich_master_from_docs import enrich_master_from_docs
+        enrich_master_from_docs()
+    except Exception as e:
+        print(f"[WARN] Could not automatically run enrich_master_from_docs: {e}")
+
+    try:
+        from enrich_bank_from_xls import enrich_bank_from_xls
+        enrich_bank_from_xls()
+    except Exception as e:
+        print(f"[WARN] Could not automatically run enrich_bank_from_xls: {e}")
+
 
 if __name__ == '__main__':
     main()
