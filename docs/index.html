@@ -200,34 +200,40 @@
     <!-- ========================================================= -->
     <div class="page-view" id="page-refined">
       
-      <!-- Compact Top Stat Pills Bar -->
+      <!-- Compact Top Stat Pills Bar (All Clickable Shortcuts) -->
       <div class="stat-pills-bar">
-        <div class="stat-pill">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('pf')" title="Open Refined PF Tables">
           <span class="stat-pill-label">Refined Tables:</span>
-          <span class="stat-pill-val" id="kpi-refine-tables">44</span>
+          <span class="stat-pill-val" id="kpi-refine-tables">-</span>
           <span class="badge-tag badge-info">41 Sheets + Master</span>
         </div>
-        <div class="stat-pill">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('members', 'all')" title="Show all Unique Members">
           <span class="stat-pill-label">Unique Members:</span>
-          <span class="stat-pill-val" id="kpi-refine-members">430</span>
+          <span class="stat-pill-val" id="kpi-refine-members">-</span>
           <span class="badge-tag badge-purple">Golden Profiles</span>
         </div>
-        <div class="stat-pill">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('members', 'has_uan')" title="Filter Unique Members with Verified UAN">
           <span class="stat-pill-label">Verified UANs:</span>
-          <span class="stat-pill-val" id="kpi-refine-uan">369</span>
+          <span class="stat-pill-val" id="kpi-refine-uan">-</span>
           <span class="badge-tag badge-info">EPFO Match</span>
         </div>
-        <div class="stat-pill">
+        <div class="stat-pill" style="cursor:pointer;" onclick="switchRefineGroup('members', 'exited')" title="Filter Exited Unique Members">
           <span class="stat-pill-label">Confirmed Exits:</span>
-          <span class="stat-pill-val" id="kpi-refine-exits">379</span>
+          <span class="stat-pill-val" id="kpi-refine-exits">-</span>
           <span class="badge-tag badge-danger">5 Exits + 23 Sub-tables</span>
         </div>
       </div>
 
-      <!-- Subtab Navigation -->
-      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
-        <button class="preset-chip active" id="subtab-btn-members" onclick="switchRefineSubtab('members')">👥 Unique Member Profiles (430)</button>
-        <button class="preset-chip" id="subtab-btn-embedded-exits" onclick="switchRefineSubtab('embedded-exits')">🚪 Embedded Monthly Exits (111)</button>
+      <!-- Primary 3-Group Navigation -->
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
+        <button class="preset-chip" id="group-btn-pf" onclick="switchRefineGroup('pf')">1. Refined PF Tables (<span id="count-group-pf">-</span>)</button>
+        <button class="preset-chip" id="group-btn-master" onclick="switchRefineGroup('master')">2. Refined Master Tables</button>
+        <button class="preset-chip active" id="group-btn-members" onclick="switchRefineGroup('members')">3. Unique Members (<span id="count-group-members">-</span>)</button>
+      </div>
+
+      <!-- Group 1 Sub-pills: Refined PF Tables -->
+      <div id="refine-pf-subbar" style="display: none; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; padding-left: 0.5rem; border-left: 3px solid var(--accent-blue);">
+        <button class="preset-chip active" id="subtab-btn-embedded-exits" onclick="switchRefineSubtab('embedded-exits')">🚪 Embedded Monthly Exits (<span id="count-sub-embedded">-</span>)</button>
         <button class="preset-chip" id="subtab-btn-explorer" onclick="switchRefineSubtab('explorer')">📄 Refined Sheet Explorer (41 Sheets)</button>
         <button class="preset-chip" id="subtab-btn-mapping" onclick="switchRefineSubtab('mapping')">📋 Sheet Mapping Registry (41)</button>
         <button class="preset-chip" id="subtab-btn-schema" onclick="switchRefineSubtab('schema')">📐 Target Schema Specs</button>
@@ -238,11 +244,23 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">PF Unique Member Directory (<code>refine_pf_unique_members</code>)</h2>
-            <p class="panel-subtitle">Deduplicated golden employee profiles compiled from all 2,743 longitudinal PF rows.</p>
+            <p class="panel-subtitle" id="refine-members-subtitle">Deduplicated golden employee profiles compiled from longitudinal PF rows.</p>
           </div>
           <div class="controls-bar">
             <input type="text" id="input-member-search" class="search-input" placeholder="Search name, PAN, UAN..." oninput="onMemberSearchChange()">
+            <button class="btn-action" onclick="exportUniqueMembersCsv()" style="padding: 0.45rem 0.9rem; font-size: 0.8rem;">Export CSV</button>
           </div>
+        </div>
+
+        <!-- Group 3 Filter Pills -->
+        <div style="display: flex; gap: 0.45rem; margin-bottom: 1rem; flex-wrap: wrap;">
+          <button class="preset-chip active" id="filter-pill-all" onclick="setMemberFilter('all')">All (<span id="cnt-filter-all">-</span>)</button>
+          <button class="preset-chip" id="filter-pill-active" onclick="setMemberFilter('active')">Active in PF (<span id="cnt-filter-active">-</span>)</button>
+          <button class="preset-chip" id="filter-pill-exited" onclick="setMemberFilter('exited')">Exited (<span id="cnt-filter-exited">-</span>)</button>
+          <button class="preset-chip" id="filter-pill-missing_uan" onclick="setMemberFilter('missing_uan')">Missing UAN (<span id="cnt-filter-missing_uan">-</span>)</button>
+          <button class="preset-chip" id="filter-pill-missing_pan" onclick="setMemberFilter('missing_pan')">Missing PAN (<span id="cnt-filter-missing_pan">-</span>)</button>
+          <button class="preset-chip" id="filter-pill-missing_aadhaar" onclick="setMemberFilter('missing_aadhaar')">Missing Aadhaar (<span id="cnt-filter-missing_aadhaar">-</span>)</button>
+          <button class="preset-chip" id="filter-pill-missing_all3" onclick="setMemberFilter('missing_all3')">Missing All 3 (<span id="cnt-filter-missing_all3">-</span>)</button>
         </div>
 
         <div class="table-responsive">
@@ -413,6 +431,24 @@
               <tr><td><code>net_salary</code></td><td>REAL</td><td>Net Take Home</td><td><code>net_take_home</code>, <code>take_home</code></td></tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Group 2: Refined Master Tables (Stage 3 Placeholder) -->
+      <div class="panel" id="panel-refine-master" style="display: none;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Refined Master Tables (Stage 3 — Pending)</h2>
+            <p class="panel-subtitle">Cross-reconciled Master Tracker tables (<code>refine_master_employees</code> &amp; deduplicated golden records) will appear here once Stage 3 (TODO 4 &amp; 5) runs.</p>
+          </div>
+        </div>
+        <div style="padding: 1.5rem; border: 1px dashed rgba(148,163,184,0.3); border-radius: 10px; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;">
+          <strong>Stage 3 Scope:</strong>
+          <ul style="margin: 0.5rem 0 0 1.25rem;">
+            <li>Cross-match <code>view_valid_employees</code> (722 Master rows) against <code>refine_pf_unique_members</code> (417 PF golden profiles).</li>
+            <li>Merge the 129 duplicate multi-row name clusters into deduplicated Master employee records.</li>
+            <li>Export verified HR Master Excel workbook (Active, Exited, Interns).</li>
+          </ul>
         </div>
       </div>
 

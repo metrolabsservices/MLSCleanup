@@ -21,7 +21,9 @@ const state = {
   refineSheetPage: 0,
   refineSheetLimit: 50,
   refineSheetSearch: '',
+  refineGroup: 'members',
   refineSubtab: 'members',
+  memberFilter: 'all',
   
   // Audit & Cleanup State
   activeSubTab: 'subtab-gaps',
@@ -518,48 +520,88 @@ async function loadRefineSummary() {
     const data = await res.json();
     if (data.error) return;
 
-    const elTables = document.getElementById('kpi-refine-tables');
-    const elMembers = document.getElementById('kpi-refine-members');
-    const elUan = document.getElementById('kpi-refine-uan');
-    const elExits = document.getElementById('kpi-refine-exits');
+    const u = data.unique_members || {};
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined && val !== null) el.textContent = val;
+    };
 
-    if (elTables) elTables.textContent = data.total_refined_tables || 42;
-    if (elMembers) elMembers.textContent = data.unique_members ? data.unique_members.total_members : 521;
-    if (elUan) elUan.textContent = data.unique_members ? data.unique_members.with_uan : 381;
-    if (elExits) elExits.textContent = data.unique_members ? data.unique_members.exited_members : 274;
+    setTxt('kpi-refine-tables', data.total_refined_tables ?? 0);
+    setTxt('kpi-refine-members', u.total_members ?? 0);
+    setTxt('kpi-refine-uan', u.with_uan ?? 0);
+    setTxt('kpi-refine-exits', u.exited_members ?? 0);
+
+    setTxt('count-group-pf', data.total_refined_tables ?? 0);
+    setTxt('count-group-members', u.total_members ?? 0);
+    setTxt('count-sub-embedded', data.embedded_exits_count ?? 0);
+
+    setTxt('cnt-filter-all', u.total_members ?? 0);
+    setTxt('cnt-filter-active', u.active_members ?? 0);
+    setTxt('cnt-filter-exited', u.exited_members ?? 0);
+    setTxt('cnt-filter-missing_uan', u.missing_uan ?? 0);
+    setTxt('cnt-filter-missing_pan', u.missing_pan ?? 0);
+    setTxt('cnt-filter-missing_aadhaar', u.missing_aadhaar ?? 0);
+    setTxt('cnt-filter-missing_all3', u.missing_all3 ?? 0);
+
+    const sub = document.getElementById('refine-members-subtitle');
+    if (sub && data.total_history_rows !== undefined) {
+      sub.textContent = `Deduplicated golden employee profiles compiled from ${Number(data.total_history_rows).toLocaleString()} longitudinal PF rows.`;
+    }
   } catch (err) {
     console.error('Error loading refine summary:', err);
   }
 }
 
+window.switchRefineGroup = function(groupKey, filterKey) {
+  state.refineGroup = groupKey;
+  document.getElementById('group-btn-pf')?.classList.toggle('active', groupKey === 'pf');
+  document.getElementById('group-btn-master')?.classList.toggle('active', groupKey === 'master');
+  document.getElementById('group-btn-members')?.classList.toggle('active', groupKey === 'members');
+
+  const pfSubbar = document.getElementById('refine-pf-subbar');
+  if (pfSubbar) pfSubbar.style.display = (groupKey === 'pf') ? 'flex' : 'none';
+
+  const panelMaster = document.getElementById('panel-refine-master');
+  if (panelMaster) panelMaster.style.display = (groupKey === 'master') ? 'block' : 'none';
+
+  if (groupKey === 'members') {
+    switchRefineSubtab('members');
+    if (filterKey) {
+      setMemberFilter(filterKey);
+    }
+  } else if (groupKey === 'pf') {
+    const pfKey = ['embedded-exits', 'explorer', 'mapping', 'schema'].includes(state.refineSubtab)
+      ? state.refineSubtab
+      : 'embedded-exits';
+    switchRefineSubtab(pfKey);
+  } else if (groupKey === 'master') {
+    ['members', 'embedded-exits', 'explorer', 'mapping', 'schema'].forEach(k => {
+      const p = document.getElementById(`panel-refine-${k}`);
+      if (p) p.style.display = 'none';
+    });
+  }
+};
+
 window.switchRefineSubtab = function(subtabKey) {
   state.refineSubtab = subtabKey;
-  
-  // Update button classes
-  const btnMembers = document.getElementById('subtab-btn-members');
-  const btnEmbedded = document.getElementById('subtab-btn-embedded-exits');
-  const btnExplorer = document.getElementById('subtab-btn-explorer');
-  const btnMapping = document.getElementById('subtab-btn-mapping');
-  const btnSchema = document.getElementById('subtab-btn-schema');
+  if (subtabKey !== 'members') {
+    state.refineGroup = 'pf';
+    document.getElementById('group-btn-pf')?.classList.add('active');
+    document.getElementById('group-btn-master')?.classList.remove('active');
+    document.getElementById('group-btn-members')?.classList.remove('active');
+    const pfSubbar = document.getElementById('refine-pf-subbar');
+    if (pfSubbar) pfSubbar.style.display = 'flex';
+  }
+  const panelMaster = document.getElementById('panel-refine-master');
+  if (panelMaster) panelMaster.style.display = 'none';
 
-  if (btnMembers) btnMembers.classList.toggle('active', subtabKey === 'members');
-  if (btnEmbedded) btnEmbedded.classList.toggle('active', subtabKey === 'embedded-exits');
-  if (btnExplorer) btnExplorer.classList.toggle('active', subtabKey === 'explorer');
-  if (btnMapping) btnMapping.classList.toggle('active', subtabKey === 'mapping');
-  if (btnSchema) btnSchema.classList.toggle('active', subtabKey === 'schema');
-
-  // Toggle panels
-  const pMembers = document.getElementById('panel-refine-members');
-  const pEmbedded = document.getElementById('panel-refine-embedded-exits');
-  const pExplorer = document.getElementById('panel-refine-explorer');
-  const pMapping = document.getElementById('panel-refine-mapping');
-  const pSchema = document.getElementById('panel-refine-schema');
-
-  if (pMembers) pMembers.style.display = subtabKey === 'members' ? 'block' : 'none';
-  if (pEmbedded) pEmbedded.style.display = subtabKey === 'embedded-exits' ? 'block' : 'none';
-  if (pExplorer) pExplorer.style.display = subtabKey === 'explorer' ? 'block' : 'none';
-  if (pMapping) pMapping.style.display = subtabKey === 'mapping' ? 'block' : 'none';
-  if (pSchema) pSchema.style.display = subtabKey === 'schema' ? 'block' : 'none';
+  const keys = ['members', 'embedded-exits', 'explorer', 'mapping', 'schema'];
+  keys.forEach(k => {
+    const btn = document.getElementById(`subtab-btn-${k}`);
+    const panel = document.getElementById(`panel-refine-${k}`);
+    if (btn) btn.classList.toggle('active', k === subtabKey);
+    if (panel) panel.style.display = (k === subtabKey) ? 'block' : 'none';
+  });
 
   if (subtabKey === 'members') loadUniqueMembers();
   else if (subtabKey === 'embedded-exits') loadEmbeddedExits();
@@ -570,6 +612,35 @@ window.switchRefineSubtab = function(subtabKey) {
   else if (subtabKey === 'mapping') loadRefineMappings();
 };
 
+window.setMemberFilter = function(filterKey) {
+  state.memberFilter = filterKey || 'all';
+  state.memberPage = 0;
+  ['all', 'active', 'exited', 'missing_uan', 'missing_pan', 'missing_aadhaar', 'missing_all3'].forEach(k => {
+    document.getElementById(`filter-pill-${k}`)?.classList.toggle('active', k === state.memberFilter);
+  });
+  loadUniqueMembers();
+};
+
+window.exportUniqueMembersCsv = async function() {
+  const searchParam = encodeURIComponent(state.memberSearch || '');
+  const filterParam = (state.memberFilter && state.memberFilter !== 'all') ? `&filter=${encodeURIComponent(state.memberFilter)}` : '';
+  const url = `/api/table/refine_pf_unique_members/data?search=${searchParam}${filterParam}&limit=2000&offset=0`;
+  const res = await fetch(url);
+  if (!res.ok) return;
+  const data = await res.json();
+  if (!data.rows || !data.rows.length) return;
+  const cols = data.columns;
+  const csv = [
+    cols.join(','),
+    ...data.rows.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))
+  ].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `unique_members_${state.memberFilter || 'all'}.csv`;
+  a.click();
+};
+
 async function loadUniqueMembers() {
   const tbody = document.getElementById('unique-members-body');
   if (!tbody) return;
@@ -578,7 +649,8 @@ async function loadUniqueMembers() {
   try {
     const offset = state.memberPage * state.memberLimit;
     const searchParam = encodeURIComponent(state.memberSearch || '');
-    const url = `/api/table/refine_pf_unique_members/data?search=${searchParam}&limit=${state.memberLimit}&offset=${offset}`;
+    const filterParam = (state.memberFilter && state.memberFilter !== 'all') ? `&filter=${encodeURIComponent(state.memberFilter)}` : '';
+    const url = `/api/table/refine_pf_unique_members/data?search=${searchParam}${filterParam}&limit=${state.memberLimit}&offset=${offset}`;
     
     const res = await fetch(url);
     if (!res.ok) throw new Error('Failed to load member profiles');

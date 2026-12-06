@@ -259,13 +259,31 @@
         if (!meta) return jsonResponse({ detail: `Table or view '${tableName}' not found.` }, 404);
 
         const columns = queryAll(`PRAGMA table_info([${tableName}]);`).map((r) => r.name);
-        let whereSql = '';
+        const filterKey = (url.searchParams.get('filter') || '').trim();
+        const conditions = [];
         let params = [];
+
+        if (tableName === 'refine_pf_unique_members' && filterKey) {
+          const filterMap = {
+            active: 'confirmed_exit_date IS NULL',
+            exited: 'confirmed_exit_date IS NOT NULL',
+            has_uan: "(uan IS NOT NULL AND TRIM(uan) != '')",
+            missing_uan: "(uan IS NULL OR TRIM(uan) = '')",
+            missing_pan: "(pan IS NULL OR TRIM(pan) = '')",
+            missing_aadhaar: "(aadhaar IS NULL OR TRIM(aadhaar) = '')",
+            missing_all3: "(uan IS NULL OR TRIM(uan) = '') AND (pan IS NULL OR TRIM(pan) = '') AND (aadhaar IS NULL OR TRIM(aadhaar) = '')"
+          };
+          if (filterMap[filterKey]) {
+            conditions.push(`(${filterMap[filterKey]})`);
+          }
+        }
+
         if (search) {
           const searchCols = columns.slice(0, 8);
-          whereSql = ' WHERE ' + searchCols.map((c) => `CAST([${c}] AS TEXT) LIKE ?`).join(' OR ') + ' ';
+          conditions.push('(' + searchCols.map((c) => `CAST([${c}] AS TEXT) LIKE ?`).join(' OR ') + ')');
           params = searchCols.map(() => `%${search}%`);
         }
+        const whereSql = conditions.length ? ' WHERE ' + conditions.join(' AND ') + ' ' : '';
         const total = queryScalar(`SELECT COUNT(*) FROM [${tableName}]${whereSql};`, params);
         const rows = queryAll(`SELECT * FROM [${tableName}]${whereSql} LIMIT ? OFFSET ?;`, [...params, limit, offset]);
         return jsonResponse({ table: tableName, type: meta.type, columns, total, limit, offset, rows });
@@ -275,6 +293,7 @@
       if (path === '/api/refined/summary') {
         const total_refined_tables = queryScalar("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'refine_pf_%';");
         const total_history_rows = queryScalar('SELECT COUNT(*) FROM refine_pf_all_history;');
+        const embedded_exits_count = queryScalar('SELECT COUNT(*) FROM refine_pf_embedded_exits;');
         const unique_members = queryOne(`
           SELECT
             COUNT(*) as total_members,
@@ -282,10 +301,14 @@
             COUNT(pan) as with_pan,
             COUNT(aadhaar) as with_aadhaar,
             SUM(CASE WHEN confirmed_exit_date IS NOT NULL THEN 1 ELSE 0 END) as exited_members,
-            SUM(CASE WHEN confirmed_exit_date IS NULL THEN 1 ELSE 0 END) as active_members
+            SUM(CASE WHEN confirmed_exit_date IS NULL THEN 1 ELSE 0 END) as active_members,
+            SUM(CASE WHEN uan IS NULL OR TRIM(uan) = '' THEN 1 ELSE 0 END) as missing_uan,
+            SUM(CASE WHEN pan IS NULL OR TRIM(pan) = '' THEN 1 ELSE 0 END) as missing_pan,
+            SUM(CASE WHEN aadhaar IS NULL OR TRIM(aadhaar) = '' THEN 1 ELSE 0 END) as missing_aadhaar,
+            SUM(CASE WHEN (uan IS NULL OR TRIM(uan) = '') AND (pan IS NULL OR TRIM(pan) = '') AND (aadhaar IS NULL OR TRIM(aadhaar) = '') THEN 1 ELSE 0 END) as missing_all3
           FROM refine_pf_unique_members;
         `);
-        return jsonResponse({ total_refined_tables, total_history_rows, unique_members });
+        return jsonResponse({ total_refined_tables, total_history_rows, embedded_exits_count, unique_members });
       }
 
       // 13. /api/refined/embedded-exits

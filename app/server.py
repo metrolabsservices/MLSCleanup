@@ -361,6 +361,7 @@ def get_pf_sheet_data(
 def get_any_table_data(
     table_name: str,
     search: Optional[str] = None,
+    filter: Optional[str] = None,
     limit: int = 50,
     offset: int = 0
 ):
@@ -375,14 +376,29 @@ def get_any_table_data(
         cur.execute(f'PRAGMA table_info([{table_name}]);')
         columns = [r["name"] for r in cur.fetchall()]
         
-        where_sql = ""
+        conditions = []
         params = []
+        if table_name == "refine_pf_unique_members" and filter:
+            filter_map = {
+                "active": "confirmed_exit_date IS NULL",
+                "exited": "confirmed_exit_date IS NOT NULL",
+                "has_uan": "(uan IS NOT NULL AND TRIM(uan) != '')",
+                "missing_uan": "(uan IS NULL OR TRIM(uan) = '')",
+                "missing_pan": "(pan IS NULL OR TRIM(pan) = '')",
+                "missing_aadhaar": "(aadhaar IS NULL OR TRIM(aadhaar) = '')",
+                "missing_all3": "(uan IS NULL OR TRIM(uan) = '') AND (pan IS NULL OR TRIM(pan) = '') AND (aadhaar IS NULL OR TRIM(aadhaar) = '')"
+            }
+            if filter in filter_map:
+                conditions.append(f"({filter_map[filter]})")
+
         if search and search.strip():
             # Search across first 8 columns
             search_cols = columns[:8]
             clause = " OR ".join([f'CAST([{col}] AS TEXT) LIKE ?' for col in search_cols])
-            where_sql = f" WHERE {clause} "
+            conditions.append(f"({clause})")
             params = [f"%{search.strip()}%"] * len(search_cols)
+
+        where_sql = (" WHERE " + " AND ".join(conditions) + " ") if conditions else ""
             
         cur.execute(f'SELECT COUNT(*) FROM [{table_name}]{where_sql};', params)
         total = cur.fetchone()[0]
@@ -414,6 +430,9 @@ def get_refined_summary():
         # Check history rows
         cur.execute("SELECT COUNT(*) FROM refine_pf_all_history;")
         total_history_rows = cur.fetchone()[0]
+
+        cur.execute("SELECT COUNT(*) FROM refine_pf_embedded_exits;")
+        embedded_exits_count = cur.fetchone()[0]
         
         cur.execute("""
             SELECT 
@@ -422,7 +441,11 @@ def get_refined_summary():
                 COUNT(pan) as with_pan,
                 COUNT(aadhaar) as with_aadhaar,
                 SUM(CASE WHEN confirmed_exit_date IS NOT NULL THEN 1 ELSE 0 END) as exited_members,
-                SUM(CASE WHEN confirmed_exit_date IS NULL THEN 1 ELSE 0 END) as active_members
+                SUM(CASE WHEN confirmed_exit_date IS NULL THEN 1 ELSE 0 END) as active_members,
+                SUM(CASE WHEN uan IS NULL OR TRIM(uan) = '' THEN 1 ELSE 0 END) as missing_uan,
+                SUM(CASE WHEN pan IS NULL OR TRIM(pan) = '' THEN 1 ELSE 0 END) as missing_pan,
+                SUM(CASE WHEN aadhaar IS NULL OR TRIM(aadhaar) = '' THEN 1 ELSE 0 END) as missing_aadhaar,
+                SUM(CASE WHEN (uan IS NULL OR TRIM(uan) = '') AND (pan IS NULL OR TRIM(pan) = '') AND (aadhaar IS NULL OR TRIM(aadhaar) = '') THEN 1 ELSE 0 END) as missing_all3
             FROM refine_pf_unique_members;
         """)
         stats = dict(cur.fetchone())
@@ -430,6 +453,7 @@ def get_refined_summary():
         return {
             "total_refined_tables": total_refined_tables,
             "total_history_rows": total_history_rows,
+            "embedded_exits_count": embedded_exits_count,
             "unique_members": stats
         }
     except Exception as e:
