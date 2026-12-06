@@ -7,9 +7,37 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+  <!-- Temporary Auth Gate Overlay -->
+  <div id="authGate" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(15,23,42,0.92); backdrop-filter:blur(6px); align-items:center; justify-content:center; padding:1rem;">
+    <div style="background:#ffffff; color:#0f172a; border-radius:14px; padding:2rem; width:100%; max-width:380px; box-shadow:0 20px 50px rgba(0,0,0,0.35); font-family:'Plus Jakarta Sans',sans-serif;">
+      <div style="display:inline-block; background:#0f172a; color:#fff; font-size:0.7rem; font-weight:800; letter-spacing:0.08em; padding:0.25rem 0.6rem; border-radius:6px; margin-bottom:0.75rem;">METROLABS</div>
+      <h2 style="margin:0 0 0.35rem; font-size:1.25rem; font-weight:800;">Employee Cleanup Portal</h2>
+      <p style="margin:0 0 1.25rem; font-size:0.85rem; color:#64748b;">Sign in to access the SQLite audit dashboard.</p>
+      <form id="authForm" style="display:flex; flex-direction:column; gap:0.85rem;">
+        <div>
+          <label for="authUser" style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:0.3rem; color:#334155;">Username</label>
+          <input id="authUser" type="text" autocomplete="username" required style="width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">
+        </div>
+        <div>
+          <label for="authPass" style="display:block; font-size:0.78rem; font-weight:700; margin-bottom:0.3rem; color:#334155;">Password</label>
+          <input id="authPass" type="password" autocomplete="current-password" required style="width:100%; box-sizing:border-box; padding:0.6rem 0.75rem; border:1px solid #cbd5e1; border-radius:8px; font-size:0.9rem;">
+        </div>
+        <div id="authError" style="color:#dc2626; font-size:0.82rem; min-height:1.1em;"></div>
+        <button type="submit" style="background:#2563eb; color:#fff; border:none; border-radius:8px; padding:0.7rem; font-weight:700; font-size:0.92rem; cursor:pointer;">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DB Loading Overlay -->
+  <div id="dbLoadingOverlay" style="display:none; position:fixed; inset:0; z-index:9998; background:rgba(15,23,42,0.75); align-items:center; justify-content:center; color:#fff; font-family:'Plus Jakarta Sans',sans-serif;">
+    <div style="background:#1e293b; padding:1.25rem 1.75rem; border-radius:12px; font-weight:600; font-size:0.95rem; box-shadow:0 10px 30px rgba(0,0,0,0.3);">
+      Loading mls_employees.db into browser SQLite...
+    </div>
+  </div>
 
   <!-- Top App Header -->
   <header class="app-header">
@@ -49,6 +77,9 @@
       <button id="btn-global-refresh" class="btn-refresh" title="Reload live metrics from SQLite views">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
         Refresh
+      </button>
+      <button id="logoutBtn" class="btn-refresh" style="display:none;" title="Sign out">
+        Logout
       </button>
     </div>
   </header>
@@ -605,6 +636,8 @@
 
   </main>
 
-  <script src="/static/app.js"></script>
+  <script src="vendor/sql-wasm.js"></script>
+  <script src="sql_adapter.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

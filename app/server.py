@@ -8,8 +8,8 @@ from pydantic import BaseModel
 
 app = FastAPI(title="Metrolabs Employee Data Cleanup Engine", version="1.0.0")
 
-DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "database", "mls_employees.db"))
-STATIC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "static"))
+DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "docs", "mls_employees.db"))
+STATIC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "docs"))
 
 def get_db_connection():
     if not os.path.exists(DB_PATH):

@@ -63,8 +63,11 @@ const GAP_META = {
 };
 
 // DOM ready
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   setupEventListeners();
+  if (window.__mlsAuthReady) {
+    await window.__mlsAuthReady;
+  }
   // Initial load DB Schema page
   loadSchemaTables();
 });
