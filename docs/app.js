@@ -1,5 +1,13 @@
 // Metrolabs Cleanup Engine - Hierarchical Controller
 
+const DOCS_BASE_URL = 'https://s3.kodelipy.com/mlscleanup-docs/';
+
+function docUrl(relPath) {
+  const clean = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!clean) return '#';
+  return DOCS_BASE_URL + clean.split('/').map(seg => encodeURIComponent(seg)).join('/');
+}
+
 const state = {
   activePage: 'page-dbschema',
   
@@ -983,7 +991,7 @@ async function loadRawDocsData() {
             const cls = val === 'COPIED' ? 'badge-success' : (val === 'ERROR' ? 'badge-danger' : 'badge-warning');
             cells.push(`<td><span class="badge-tag ${cls}">${escapeHtml(String(val))}</span></td>`);
           } else if (c === 'output_path') {
-            const href = encodeURI(String(val));
+            const href = docUrl(val);
             cells.push(`<td><a href="${href}" target="_blank" rel="noopener" style="color:#38bdf8; text-decoration:underline;">${escapeHtml(String(val))}</a></td>`);
           } else if (c === 'raw_kv_json' || c === 'raw_text_preview') {
             const s = String(val);
@@ -997,10 +1005,10 @@ async function loadRawDocsData() {
             const relPath = isCatalog ? r.relative_path : r._doc_relative_path;
             const copySt = isCatalog ? r.copy_status : r._doc_copy_status;
             if (outPath) {
-              cells.push(`<td><a href="${encodeURI(String(outPath))}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none;">View</a></td>`);
+              cells.push(`<td><a href="${docUrl(outPath)}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none;">View</a></td>`);
             } else if (copySt !== 'SKIPPED_JUNK' && r.source_root && relPath) {
               const rawRel = `raw_docs/${r.source_root}/${String(relPath).replace(/\\/g, '/')}`;
-              cells.push(`<td><a href="${encodeURI(rawRel)}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none; background:rgba(148,163,184,0.18); color:#cbd5e1;">View Raw</a></td>`);
+              cells.push(`<td><a href="${docUrl(rawRel)}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none; background:rgba(148,163,184,0.18); color:#cbd5e1;">View Raw</a></td>`);
             } else {
               cells.push(`<td style="color:var(--text-muted);">-</td>`);
             }
@@ -1097,7 +1105,7 @@ function renderOrganizedDocsModal(row) {
             <tr>
               <td><span class="badge-tag badge-info">${escapeHtml(f.doc_category || 'OTHER')}</span></td>
               <td>${escapeHtml(f.file_name || '')}</td>
-              <td><a href="${encodeURI(f.output_path || '')}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none;">View</a></td>
+              <td><a href="${docUrl(f.output_path || '')}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none;">View</a></td>
             </tr>
           `).join('')}
         </tbody>
@@ -1154,7 +1162,7 @@ window.openProfileRawDocsModal = async function(rowIdx) {
                 <td><span class="badge-tag badge-warning">${escapeHtml(f.doc_category || 'OTHER')}</span></td>
                 <td>${escapeHtml(f.file_name || '')}</td>
                 <td><small style="color:#94a3b8;">${escapeHtml(f.source_root || '')}</small></td>
-                <td><a href="${encodeURI(rawRel)}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none; background:rgba(148,163,184,0.18); color:#cbd5e1;">View Raw</a></td>
+                <td><a href="${docUrl(rawRel)}" target="_blank" rel="noopener" class="btn-action" style="padding:0.25rem 0.65rem; font-size:0.75rem; text-decoration:none; background:rgba(148,163,184,0.18); color:#cbd5e1;">View Raw</a></td>
               </tr>
             `;
           }).join('')}

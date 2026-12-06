@@ -29,6 +29,7 @@ DB_PATH = 'docs/mls_employees.db'
 ROOTS = [
     ('New Employee docs', os.path.join('docs', 'raw_docs', 'New Employee docs')),
     ('Old Employees docs', os.path.join('docs', 'raw_docs', 'Old Employees docs')),
+    ('HRMS Metrolabs docs', os.path.join('docs', 'raw_docs', 'HRMS Metrolabs docs')),
 ]
 
 MONTH_MAP = {
