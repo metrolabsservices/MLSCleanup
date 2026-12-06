@@ -381,6 +381,12 @@ def main():
     print(f"       - Active       : {df_uniq['confirmed_exit_date'].isna().sum()}")
     print("=" * 65)
 
+    try:
+        from enrich_master_from_pf import enrich_master_from_pf
+        enrich_master_from_pf()
+    except Exception as e:
+        print(f"[WARN] Could not automatically run enrich_master_from_pf: {e}")
+
 
 if __name__ == '__main__':
     main()
