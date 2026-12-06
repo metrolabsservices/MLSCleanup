@@ -24,6 +24,14 @@ const state = {
   refineTab: 'unique-pf',
   refineSubtab: 'explorer',
   memberFilter: 'all',
+  refineMasterTable: 'refine_master_employees',
+  refineMasterPage: 0,
+  refineMasterLimit: 50,
+  refineMasterSearch: '',
+  uniqueMasterPage: 0,
+  uniqueMasterLimit: 50,
+  uniqueMasterSearch: '',
+  uniqueMasterFilter: 'all',
   
   // Audit & Cleanup State
   activeSubTab: 'subtab-gaps',
@@ -531,6 +539,19 @@ async function loadRefineSummary() {
     setTxt('badge-unique-pf-meta', `${u.with_uan ?? 0} UANs · ${u.exited_members ?? 0} Exits`);
     setTxt('count-sub-embedded', data.embedded_exits_count ?? 0);
 
+    const um = data.unique_master || {};
+    setTxt('kpi-refine-master-tables', data.master_tables_count ?? 0);
+    setTxt('kpi-unique-master', um.total_members ?? 0);
+    setTxt('badge-unique-master-meta', `${um.with_uan ?? 0} UANs · ${um.with_pan ?? 0} PANs`);
+
+    setTxt('cnt-mfilter-all', um.total_members ?? 0);
+    setTxt('cnt-mfilter-active', um.active_members ?? 0);
+    setTxt('cnt-mfilter-exited', um.exited_members ?? 0);
+    setTxt('cnt-mfilter-missing_uan', um.missing_uan ?? 0);
+    setTxt('cnt-mfilter-missing_pan', um.missing_pan ?? 0);
+    setTxt('cnt-mfilter-missing_aadhaar', um.missing_aadhaar ?? 0);
+    setTxt('cnt-mfilter-missing_all3', um.missing_all3 ?? 0);
+
     setTxt('cnt-filter-all', u.total_members ?? 0);
     setTxt('cnt-filter-active', u.active_members ?? 0);
     setTxt('cnt-filter-exited', u.exited_members ?? 0);
@@ -558,12 +579,16 @@ window.switchRefineTab = function(tabKey, filterKey) {
 
   if (tabKey === 'refined-pf') {
     switchRefineSubtab(state.refineSubtab || 'explorer');
+  } else if (tabKey === 'refined-master') {
+    loadRefineMasterData();
   } else if (tabKey === 'unique-pf') {
     if (filterKey) {
       setMemberFilter(filterKey);
     } else {
       loadUniqueMembers();
     }
+  } else if (tabKey === 'unique-master') {
+    loadUniqueMaster();
   }
 };
 
@@ -611,6 +636,183 @@ window.exportUniqueMembersCsv = async function() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `unique_members_${state.memberFilter || 'all'}.csv`;
+  a.click();
+};
+
+// =========================================================
+// REFINED MASTER & UNIQUE MASTER CONTROLLERS
+// =========================================================
+
+async function loadRefineMasterData() {
+  const tbody = document.getElementById('refine-master-body');
+  const thead = document.getElementById('refine-master-headers');
+  if (!tbody || !thead) return;
+  tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem;">Loading refined master records...</td></tr>`;
+
+  try {
+    const offset = state.refineMasterPage * state.refineMasterLimit;
+    const searchParam = encodeURIComponent(state.refineMasterSearch || '');
+    const url = `/api/table/${state.refineMasterTable}/data?search=${searchParam}&limit=${state.refineMasterLimit}&offset=${offset}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Failed to load refined master table');
+    const data = await res.json();
+
+    thead.innerHTML = `<tr>${data.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
+    if (!data.rows || data.rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${data.columns.length}" style="text-align:center; padding: 2rem;">No records found.</td></tr>`;
+    } else {
+      tbody.innerHTML = data.rows.map(r => `
+        <tr>${data.columns.map(c => {
+          const val = r[c];
+          if (val === null || val === undefined || val === '') return `<td style="color:var(--text-muted);">-</td>`;
+          return `<td>${escapeHtml(String(val))}</td>`;
+        }).join('')}</tr>
+      `).join('');
+    }
+    const start = data.total === 0 ? 0 : offset + 1;
+    const end = Math.min(offset + (data.rows ? data.rows.length : 0), data.total);
+    document.getElementById('refine-master-pagination-info').textContent = `Showing ${start}–${end} of ${data.total} rows`;
+    document.getElementById('btn-refine-master-prev').disabled = state.refineMasterPage === 0;
+    document.getElementById('btn-refine-master-next').disabled = end >= data.total;
+  } catch (err) {
+    tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem; color: var(--accent-rose);">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+window.onRefineMasterTableChange = function() {
+  state.refineMasterTable = document.getElementById('select-refine-master-picker').value;
+  state.refineMasterPage = 0;
+  loadRefineMasterData();
+};
+
+let refineMasterSearchTimeout;
+window.onRefineMasterSearchChange = function() {
+  clearTimeout(refineMasterSearchTimeout);
+  refineMasterSearchTimeout = setTimeout(() => {
+    state.refineMasterSearch = document.getElementById('input-refine-master-search').value.trim();
+    state.refineMasterPage = 0;
+    loadRefineMasterData();
+  }, 250);
+};
+
+window.onRefineMasterPagePrev = function() {
+  if (state.refineMasterPage > 0) {
+    state.refineMasterPage--;
+    loadRefineMasterData();
+  }
+};
+
+window.onRefineMasterPageNext = function() {
+  state.refineMasterPage++;
+  loadRefineMasterData();
+};
+
+async function loadUniqueMaster() {
+  const tbody = document.getElementById('unique-master-body');
+  if (!tbody) return;
+  tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 2rem;">Loading unique master profiles...</td></tr>`;
+
+  try {
+    const offset = state.uniqueMasterPage * state.uniqueMasterLimit;
+    const searchParam = encodeURIComponent(state.uniqueMasterSearch || '');
+    const filterParam = (state.uniqueMasterFilter && state.uniqueMasterFilter !== 'all') ? `&filter=${encodeURIComponent(state.uniqueMasterFilter)}` : '';
+    const url = `/api/table/refine_master_unique_employees/data?search=${searchParam}${filterParam}&limit=${state.uniqueMasterLimit}&offset=${offset}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Failed to load unique master profiles');
+    const data = await res.json();
+
+    if (!data.rows || data.rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 2rem; color: var(--text-muted);">No profiles found matching criteria.</td></tr>`;
+      document.getElementById('unique-master-pagination-info').textContent = 'Showing 0 of 0';
+      document.getElementById('btn-unique-master-prev').disabled = true;
+      document.getElementById('btn-unique-master-next').disabled = true;
+      return;
+    }
+
+    tbody.innerHTML = data.rows.map(m => {
+      const isExited = Boolean(m.confirmed_exit_date);
+      const statusBadge = isExited
+        ? `<span class="badge-tag badge-danger">${escapeHtml(m.confirmed_exit_date)} (EXITED)</span>`
+        : `<span class="badge-tag badge-info">ACTIVE</span>`;
+      const uanTag = m.uan ? `<code>${escapeHtml(m.uan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
+      const panTag = m.pan ? `<code>${escapeHtml(m.pan)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
+      const aadTag = m.aadhaar ? `<code>${escapeHtml(m.aadhaar)}</code>` : `<span style="color:var(--text-muted);">-</span>`;
+      const bankInfo = m.bank_account ? `${m.bank_account} (${m.bank_ifsc || 'NO IFSC'})` : `<span style="color:var(--text-muted);">-</span>`;
+
+      return `
+        <tr>
+          <td><strong>${escapeHtml(m.emp_name || m.norm_name || 'UNKNOWN')}</strong></td>
+          <td>${m.emp_id ? `<code>${escapeHtml(m.emp_id)}</code>` : '-'}</td>
+          <td>${statusBadge}</td>
+          <td>${uanTag}</td>
+          <td>${panTag}</td>
+          <td>${aadTag}</td>
+          <td>${m.earliest_doj || '-'}</td>
+          <td>${m.confirmed_exit_date || '-'}</td>
+          <td><small>${bankInfo}</small></td>
+          <td><span class="badge-tag badge-purple" title="Excel rows: ${escapeHtml(m.excel_rows || '')}">${m.occurrence_count || 1}x</span></td>
+        </tr>
+      `;
+    }).join('');
+
+    const start = data.total === 0 ? 0 : offset + 1;
+    const end = Math.min(offset + data.rows.length, data.total);
+    document.getElementById('unique-master-pagination-info').textContent = `Showing ${start}–${end} of ${data.total} master profiles`;
+    document.getElementById('btn-unique-master-prev').disabled = state.uniqueMasterPage === 0;
+    document.getElementById('btn-unique-master-next').disabled = end >= data.total;
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding: 2rem; color: var(--accent-rose);">${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
+window.setUniqueMasterFilter = function(filterKey) {
+  state.uniqueMasterFilter = filterKey || 'all';
+  state.uniqueMasterPage = 0;
+  ['all', 'active', 'exited', 'missing_uan', 'missing_pan', 'missing_aadhaar', 'missing_all3'].forEach(k => {
+    document.getElementById(`mfilter-pill-${k}`)?.classList.toggle('active', k === state.uniqueMasterFilter);
+  });
+  loadUniqueMaster();
+};
+
+let uniqueMasterSearchTimeout;
+window.onUniqueMasterSearchChange = function() {
+  clearTimeout(uniqueMasterSearchTimeout);
+  uniqueMasterSearchTimeout = setTimeout(() => {
+    state.uniqueMasterSearch = document.getElementById('input-unique-master-search').value.trim();
+    state.uniqueMasterPage = 0;
+    loadUniqueMaster();
+  }, 250);
+};
+
+window.onUniqueMasterPagePrev = function() {
+  if (state.uniqueMasterPage > 0) {
+    state.uniqueMasterPage--;
+    loadUniqueMaster();
+  }
+};
+
+window.onUniqueMasterPageNext = function() {
+  state.uniqueMasterPage++;
+  loadUniqueMaster();
+};
+
+window.exportUniqueMasterCsv = async function() {
+  const searchParam = encodeURIComponent(state.uniqueMasterSearch || '');
+  const filterParam = (state.uniqueMasterFilter && state.uniqueMasterFilter !== 'all') ? `&filter=${encodeURIComponent(state.uniqueMasterFilter)}` : '';
+  const url = `/api/table/refine_master_unique_employees/data?search=${searchParam}${filterParam}&limit=2000&offset=0`;
+  const res = await fetch(url);
+  if (!res.ok) return;
+  const data = await res.json();
+  if (!data.rows || !data.rows.length) return;
+  const cols = data.columns;
+  const csv = [
+    cols.join(','),
+    ...data.rows.map(r => cols.map(c => `"${String(r[c] ?? '').replace(/"/g, '""')}"`).join(','))
+  ].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `unique_master_${state.uniqueMasterFilter || 'all'}.csv`;
   a.click();
 };
 

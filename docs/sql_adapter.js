@@ -167,6 +167,7 @@
           if (name.startsWith('raw_master_')) category = 'Master Raw';
           else if (name.startsWith('raw_pf_')) category = 'PF Raw';
           else if (name.startsWith('refine_pf_')) category = 'Refined PF';
+          else if (name.startsWith('refine_master_')) category = 'Refined Master';
           else if (['pf_sheet_catalog', 'pf_sheet_mapping', 'ingestion_sources', 'staging_records', 'employees_master'].includes(name)) category = 'Catalogs & Schemas';
           else if (name.startsWith('view_')) category = 'Dynamic SQL Views';
 
@@ -263,7 +264,7 @@
         const conditions = [];
         let params = [];
 
-        if (tableName === 'refine_pf_unique_members' && filterKey) {
+        if ((tableName === 'refine_pf_unique_members' || tableName === 'refine_master_unique_employees') && filterKey) {
           const filterMap = {
             active: 'confirmed_exit_date IS NULL',
             exited: 'confirmed_exit_date IS NOT NULL',
@@ -308,7 +309,33 @@
             SUM(CASE WHEN (uan IS NULL OR TRIM(uan) = '') AND (pan IS NULL OR TRIM(pan) = '') AND (aadhaar IS NULL OR TRIM(aadhaar) = '') THEN 1 ELSE 0 END) as missing_all3
           FROM refine_pf_unique_members;
         `);
-        return jsonResponse({ total_refined_tables, total_history_rows, embedded_exits_count, unique_members });
+        const master_tables_count = queryScalar("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'refine_master_%';");
+        let unique_master = {};
+        if (master_tables_count > 0) {
+          unique_master = queryOne(`
+            SELECT
+              COUNT(*) as total_members,
+              COUNT(uan) as with_uan,
+              COUNT(pan) as with_pan,
+              COUNT(aadhaar) as with_aadhaar,
+              COUNT(emp_id) as with_emp_id,
+              SUM(CASE WHEN confirmed_exit_date IS NOT NULL THEN 1 ELSE 0 END) as exited_members,
+              SUM(CASE WHEN confirmed_exit_date IS NULL THEN 1 ELSE 0 END) as active_members,
+              SUM(CASE WHEN uan IS NULL OR TRIM(uan) = '' THEN 1 ELSE 0 END) as missing_uan,
+              SUM(CASE WHEN pan IS NULL OR TRIM(pan) = '' THEN 1 ELSE 0 END) as missing_pan,
+              SUM(CASE WHEN aadhaar IS NULL OR TRIM(aadhaar) = '' THEN 1 ELSE 0 END) as missing_aadhaar,
+              SUM(CASE WHEN (uan IS NULL OR TRIM(uan) = '') AND (pan IS NULL OR TRIM(pan) = '') AND (aadhaar IS NULL OR TRIM(aadhaar) = '') THEN 1 ELSE 0 END) as missing_all3
+            FROM refine_master_unique_employees;
+          `) || {};
+        }
+        return jsonResponse({
+          total_refined_tables,
+          total_history_rows,
+          embedded_exits_count,
+          unique_members,
+          master_tables_count,
+          unique_master
+        });
       }
 
       // 13. /api/refined/embedded-exits
