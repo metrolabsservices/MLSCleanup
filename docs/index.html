@@ -131,7 +131,7 @@
 
         <!-- Subview 1: Columns Definition Grid (PRAGMA table_info) -->
         <div id="subview-schema-cols" class="schema-subview">
-          <div class="table-responsive" style="max-height: calc(100vh - 225px); min-height: 480px; overflow-y: auto;">
+          <div class="table-responsive">
             <table class="data-table">
               <thead>
                 <tr>
@@ -152,7 +152,7 @@
 
         <!-- Subview 2: SQL DDL Statement (sqlite_master) -->
         <div id="subview-schema-ddl" class="schema-subview" style="display: none;">
-          <pre class="code-block" id="schema-ddl-code" style="max-height: calc(100vh - 225px); min-height: 480px; overflow: auto; padding: 1.25rem; font-size: 0.88rem; line-height: 1.6; border-radius: var(--radius-sm);"></pre>
+          <pre class="code-block" id="schema-ddl-code" style="flex: 1; min-height: 0; overflow: auto; padding: 1rem; font-size: 0.85rem; line-height: 1.55; border-radius: var(--radius-sm);"></pre>
         </div>
 
         <!-- Subview 3: Interactive Live SQL Console -->
@@ -176,7 +176,7 @@
 
           <textarea id="sql-query-input" class="sql-textarea" rows="3" style="width: 100%; min-height: 80px; max-height: 130px; font-family: 'Consolas', monospace; font-size: 0.88rem; padding: 0.75rem 1rem; background: #0b1120; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; color: #38bdf8; resize: vertical; margin-bottom: 0.75rem;" placeholder="SELECT * FROM [table] LIMIT 50;">SELECT * FROM raw_master_employees LIMIT 50;</textarea>
 
-          <div class="table-responsive" style="max-height: calc(100vh - 350px); min-height: 380px; overflow-y: auto;">
+          <div class="table-responsive">
             <table class="data-table" id="table-sql-results">
               <thead id="sql-results-headers"></thead>
               <tbody id="sql-results-body">

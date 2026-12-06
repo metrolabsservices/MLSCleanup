@@ -259,7 +259,7 @@ function switchAuditSubTab(subtabId) {
   const btn = document.querySelector(`.sub-tab-btn[data-subtab="${subtabId}"]`);
   const content = document.getElementById(subtabId);
   if (btn) btn.classList.add('active');
-  if (content) content.style.display = 'block';
+  if (content) content.style.display = 'flex';
 
   if (subtabId === 'subtab-duplicates' && !state.dupLoaded) {
     loadDuplicates();
@@ -285,9 +285,9 @@ window.switchSchemaPill = function(pillKey) {
   const ddlView = document.getElementById('subview-schema-ddl');
   const sqlView = document.getElementById('subview-schema-sql');
   
-  if (colsView) colsView.style.display = (pillKey === 'cols') ? 'block' : 'none';
-  if (ddlView) ddlView.style.display = (pillKey === 'ddl') ? 'block' : 'none';
-  if (sqlView) sqlView.style.display = (pillKey === 'sql') ? 'block' : 'none';
+  if (colsView) colsView.style.display = (pillKey === 'cols') ? 'flex' : 'none';
+  if (ddlView) ddlView.style.display = (pillKey === 'ddl') ? 'flex' : 'none';
+  if (sqlView) sqlView.style.display = (pillKey === 'sql') ? 'flex' : 'none';
   
   // If switching to SQL, ensure query is populated and auto-execute if blank
   if (pillKey === 'sql') {
@@ -574,7 +574,7 @@ window.switchRefineTab = function(tabKey, filterKey) {
   ['refined-pf', 'refined-master', 'unique-pf', 'unique-master'].forEach(k => {
     document.getElementById(`tab-btn-${k}`)?.classList.toggle('active', k === tabKey);
     const panel = document.getElementById(`tab-panel-${k}`);
-    if (panel) panel.style.display = (k === tabKey) ? 'block' : 'none';
+    if (panel) panel.style.display = (k === tabKey) ? 'flex' : 'none';
   });
 
   if (tabKey === 'refined-pf') {
@@ -597,7 +597,7 @@ window.switchRefineSubtab = function(subtabKey) {
   ['explorer', 'embedded-exits', 'mapping', 'schema'].forEach(k => {
     document.getElementById(`subtab-btn-${k}`)?.classList.toggle('active', k === subtabKey);
     const panel = document.getElementById(`panel-refine-${k}`);
-    if (panel) panel.style.display = (k === subtabKey) ? 'block' : 'none';
+    if (panel) panel.style.display = (k === subtabKey) ? 'flex' : 'none';
   });
 
   if (subtabKey === 'explorer') {
