@@ -8,12 +8,6 @@ const state = {
   schemaSelectedTable: 'raw_master_employees',
   schemaActivePill: 'cols',
   
-  // Raw Data State
-  rawCurrentTable: 'raw_master_employees',
-  rawPage: 0,
-  rawLimit: 50,
-  rawSearch: '',
-  
   // Refined Data State
   refineMappings: [],
   refineSearch: '',
@@ -77,8 +71,6 @@ function setupEventListeners() {
   document.getElementById('btn-global-refresh').addEventListener('click', () => {
     if (state.activePage === 'page-dbschema') {
       loadSchemaTables();
-    } else if (state.activePage === 'page-rawdata') {
-      loadRawTableData();
     } else if (state.activePage === 'page-refined') {
       loadRefineSummary();
       loadUniqueMembers();
@@ -144,41 +136,6 @@ function setupEventListeners() {
       }
       executeCustomSQL();
     });
-  });
-
-  // --- Raw Data Page Listeners ---
-  const rawPicker = document.getElementById('select-raw-table-picker');
-  if (rawPicker) {
-    rawPicker.addEventListener('change', (e) => {
-      state.rawCurrentTable = e.target.value;
-      state.rawPage = 0;
-      loadRawTableData();
-    });
-  }
-
-  let rawSearchTimeout;
-  const rawSearchInput = document.getElementById('input-raw-search');
-  if (rawSearchInput) {
-    rawSearchInput.addEventListener('input', (e) => {
-      clearTimeout(rawSearchTimeout);
-      rawSearchTimeout = setTimeout(() => {
-        state.rawSearch = e.target.value;
-        state.rawPage = 0;
-        loadRawTableData();
-      }, 250);
-    });
-  }
-
-  document.getElementById('btn-raw-prev').addEventListener('click', () => {
-    if (state.rawPage > 0) {
-      state.rawPage--;
-      loadRawTableData();
-    }
-  });
-
-  document.getElementById('btn-raw-next').addEventListener('click', () => {
-    state.rawPage++;
-    loadRawTableData();
   });
 
   // --- Refined Data Page Listeners ---
@@ -274,9 +231,6 @@ function switchMainPage(pageId) {
   // Trigger loads on first view
   if (pageId === 'page-dbschema') {
     if (state.schemaTables.length === 0) loadSchemaTables();
-  } else if (pageId === 'page-rawdata') {
-    populateRawPicker();
-    loadRawTableData();
   } else if (pageId === 'page-refined') {
     loadRefineSummary();
     loadUniqueMembers();
@@ -345,6 +299,8 @@ window.injectTableQuery = function(type) {
   const currentTable = state.schemaSelectedTable || 'raw_master_employees';
   if (type === 'select50') {
     input.value = `SELECT * FROM [${currentTable}] LIMIT 50;`;
+  } else if (type === 'selectAll') {
+    input.value = `SELECT * FROM [${currentTable}];`;
   } else if (type === 'count') {
     input.value = `SELECT COUNT(*) AS total_rows FROM [${currentTable}];`;
   }
@@ -552,71 +508,7 @@ async function executeCustomSQL() {
 
 
 // =========================================================
-// 2. RAW DATA EXPLORER
-// =========================================================
-
-function populateRawPicker() {
-  const optgroup = document.getElementById('optgroup-pf-raw');
-  if (!optgroup || optgroup.children.length > 0) return;
-
-  const pfTables = state.schemaTables.filter(t => t.name.startsWith('raw_pf_'));
-  optgroup.innerHTML = pfTables.map(t => `
-    <option value="${t.name}">${t.name} (${t.row_count} rows)</option>
-  `).join('');
-}
-
-async function loadRawTableData() {
-  const tbody = document.getElementById('raw-table-body');
-  const thead = document.getElementById('raw-table-headers');
-  tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem;">Loading raw table data...</td></tr>`;
-
-  try {
-    const offset = state.rawPage * state.rawLimit;
-    const tbl = state.rawCurrentTable;
-    
-    // Choose endpoint based on table
-    let url = '';
-    if (tbl === 'raw_master_employees') {
-      url = `/api/raw-employees?search=${encodeURIComponent(state.rawSearch)}&limit=${state.rawLimit}&offset=${offset}`;
-    } else if (tbl === 'raw_master_interns') {
-      url = `/api/raw-interns?search=${encodeURIComponent(state.rawSearch)}&limit=${state.rawLimit}&offset=${offset}`;
-    } else {
-      url = `/api/pf/sheet/${tbl}?search=${encodeURIComponent(state.rawSearch)}&limit=${state.rawLimit}&offset=${offset}`;
-    }
-
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('Failed to load table data');
-    const data = await res.json();
-
-    thead.innerHTML = `<tr>${data.columns.map(c => `<th>${c}</th>`).join('')}</tr>`;
-
-    if (data.rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${data.columns.length}" style="text-align:center; padding: 2rem;">No rows found.</td></tr>`;
-    } else {
-      tbody.innerHTML = data.rows.map(r => `
-        <tr>
-          ${data.columns.map(c => {
-            const val = r[c];
-            if (val === null || val === undefined || val === '') return `<td style="color:var(--text-muted);">-</td>`;
-            return `<td>${escapeHtml(String(val))}</td>`;
-          }).join('')}
-        </tr>
-      `).join('');
-    }
-
-    const start = data.total === 0 ? 0 : offset + 1;
-    const end = Math.min(offset + data.rows.length, data.total);
-    document.getElementById('raw-pagination-info').textContent = `Showing ${start}–${end} of ${data.total} rows`;
-    document.getElementById('btn-raw-prev').disabled = state.rawPage === 0;
-    document.getElementById('btn-raw-next').disabled = end >= data.total;
-  } catch (err) {
-    tbody.innerHTML = `<tr><td style="text-align:center; padding: 2rem; color: var(--accent-rose);">${err.message}</td></tr>`;
-  }
-}
-
-
-// =========================================================
-// 3. REFINED DATA CONTROLLER (Golden Members & Registry)
+// 2. REFINED DATA CONTROLLER (Golden Members & Registry)
 // =========================================================
 
 async function loadRefineSummary() {

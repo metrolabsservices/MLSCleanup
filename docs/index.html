@@ -53,19 +53,15 @@
     <nav class="main-nav" role="tablist">
       <button class="nav-tab-btn active" id="nav-btn-dbschema" data-page="page-dbschema">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
-        1. DB Schema
-      </button>
-      <button class="nav-tab-btn" id="nav-btn-rawdata" data-page="page-rawdata">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        2. Raw Data
+        1. Raw Data
       </button>
       <button class="nav-tab-btn" id="nav-btn-refined" data-page="page-refined">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-        3. Refined PF Data
+        2. Refined Data
       </button>
       <button class="nav-tab-btn" id="nav-btn-audit" data-page="page-audit">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        4. Audit & Cleanup
+        3. Audit & Cleanup
       </button>
     </nav>
 
@@ -165,6 +161,7 @@
             <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
               <span style="font-size: 0.72rem; color: var(--text-secondary); font-weight: 700;">Query Presets:</span>
               <button class="preset-chip active" id="btn-preset-select50" onclick="injectTableQuery('select50')">SELECT * LIMIT 50</button>
+              <button class="preset-chip" id="btn-preset-selectall" onclick="injectTableQuery('selectAll')">SELECT * (All)</button>
               <button class="preset-chip" id="btn-preset-count" onclick="injectTableQuery('count')">SELECT COUNT(*)</button>
               <button class="preset-chip" data-sql="SELECT * FROM view_kpi_metrics;">KPI View</button>
               <button class="preset-chip" data-sql="SELECT emp_name, mobile, pan, pf_doj FROM view_missing_address LIMIT 20;">Missing Address</button>
@@ -199,54 +196,7 @@
 
 
     <!-- ========================================================= -->
-    <!-- PAGE 2: RAW DATA (All Ingested Tables As-Is)              -->
-    <!-- ========================================================= -->
-    <div class="page-view" id="page-rawdata">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">Raw Ingested Tables Explorer</h2>
-            <p class="panel-subtitle">Displaying exact data as ingested from Excel into SQLite tables.</p>
-          </div>
-          <div class="controls-bar">
-            <select id="select-raw-table-picker" class="search-input" style="min-width: 260px;">
-              <optgroup label="Master Workbook">
-                <option value="raw_master_employees">raw_master_employees (836 rows)</option>
-                <option value="raw_master_interns">raw_master_interns (80 rows)</option>
-              </optgroup>
-              <optgroup label="PF Workbook (40 Sheets)" id="optgroup-pf-raw">
-                <!-- Dynamically filled with all 40 raw_pf_* tables -->
-              </optgroup>
-            </select>
-            <input type="text" id="input-raw-search" class="search-input" placeholder="Search across columns...">
-          </div>
-        </div>
-
-        <div class="table-responsive" style="max-height: 600px;">
-          <table class="data-table" id="table-raw-data">
-            <thead id="raw-table-headers"></thead>
-            <tbody id="raw-table-body">
-              <tr><td style="text-align:center; padding: 2rem;">Select a raw table above to view records...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="pagination-bar">
-          <span id="raw-pagination-info">Showing 0 of 0</span>
-          <div>
-            <button id="btn-raw-prev" class="page-btn" disabled>Previous</button>
-            <button id="btn-raw-next" class="page-btn" disabled>Next</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-
-    <!-- ========================================================= -->
-    <!-- PAGE 3: REFINED DATA (Standardized Refinement Engine)      -->
-    <!-- ========================================================= -->
-    <!-- ========================================================= -->
-    <!-- PAGE 3: REFINED DATA (Standardized Refinement Engine)      -->
+    <!-- PAGE 2: REFINED DATA (Standardized Refinement Engine)      -->
     <!-- ========================================================= -->
     <div class="page-view" id="page-refined">
       
